@@ -1,0 +1,11 @@
+{
+    "file_format_version": "1.0.0",
+    "api_layer": {
+        "name": "XR_APILAYER_TTWVR_shared_swapchain",
+        "library_path": ".\\ttwvr_xr_layer.dll",
+        "api_version": "1.0",
+        "implementation_version": "1",
+        "description": "TTWVR: shareable D3D11 swapchain images (copy to runtime image on release)",
+        "disable_environment": "DISABLE_TTWVR_SHARED_SWAPCHAIN"
+    }
+}

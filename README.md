@@ -1,330 +1,190 @@
-# TTWVR on Linux with SteamVR and the Steam Frame – step by step
+# TTWVR on Linux with SteamVR and the Steam Frame
 
-This guide gets **Tale of Two Wastelands VR** (TTWVR, "A Tale of Two Realities") running on Linux
-with a **Steam Frame** through **SteamVR**, including working FSR upscaling. The mod manager used is
-**Amethyst**.
+Play **Tale of Two Wastelands VR** (TTWVR) 1.1.9 on Linux with a **Steam Frame** through **SteamVR**,
+with **FSR**, **Frame Gen** and **Ray Tracing**, using the **Amethyst** mod manager. A script builds
+the Linux mod from your own TTWVR files (based on [ethanfel/ttwvr-linux](https://github.com/ethanfel/ttwvr-linux)).
 
-It builds on the reference project
-[ethanfel/ttwvr-linux](https://github.com/ethanfel/ttwvr-linux). That project targets
-Fluorine + WiVRn + NVIDIA. This guide reuses its verified building blocks for
-SteamVR + Steam Frame + AMD. The build script downloads the reference project at the tested commit,
-so it is not bundled here.
+## TL;DR
 
-> **Tested on one system only** (see below). Other GPUs, distributions, mod managers or versions
-> may behave differently. Every step can be undone.
+Install TTW and TTWVR 1.1.9 in Amethyst (mod name **TTWVR 1.1.9**), set Fallout: New Vegas to
+**Proton Experimental** and paste the launch options. Run `python3 build_mod.py` from this repo, install
+`out/TTWVR 1.1.9 Linux.zip` with Amethyst's **Install Mod** (pick sun shadows **Off**), keep it above
+TTWVR 1.1.9 and **Deploy**. In the VR menu: FSR, Quality, Frame Gen on. Do not change resolution or
+graphics settings while playing, and restart SteamVR when it gets slow.
 
-## What's in this folder
+Tested on one system: Threadripper 2950X (old workstation CPU), RX 7800 XT (upper mid-range GPU,
+Mesa/RADV), Steam Frame, Amethyst 2.6.4, xNVSE 6.4.9. There, **150 % resolution, FSR Quality and
+Frame Gen** run perfectly.
 
-| Path | Contents |
-|---|---|
-| `README.md` | This guide |
-| [fsr/build_fsr.py](fsr/build_fsr.py) | Builds the FSR pieces from your own `TTWVR.dll` (step 6) |
-| [fsr/ROLLBACK.md](fsr/ROLLBACK.md) | How to undo the FSR setup |
-| [tools/performance.sh](tools/performance.sh) | CPU boost / performance mode on, off, status |
+## 1. TTW without VR
 
-No game or mod files are included.
-
-## Tested with
-
-| Component | Version |
-|---|---|
-| GPU | AMD Radeon RX 7800 XT (Mesa / RADV) |
-| Headset | Steam Frame, SteamVR beta 2.19.4 |
-| Proton | `proton-cachyos-wineopenxr-fix` (`cachyos-11.0-20261015-slr`) |
-| Mods | Amethyst Mod Manager 2.6.3, TTW 3.4, TTWVR **1.1.7**, xNVSE |
-
----
-
-## Step 1: Games and TTW (without VR)
-
-1. Install **Fallout 3** and **Fallout: New Vegas**, each with **all DLCs**, through Steam.
-   Start each game once, then close it.
-2. In Amethyst, install these mods through the GUI (**Wizard -> Setup and Installers**), in this order:
-   1. **xNVSE**
-   2. **4GB patcher**
-   3. **Tale of Two Wastelands 3.4**, with all of its requirements
-
-   Do **not** use **"Root folder install"** for any mod. Otherwise files end up in the game folder
-   instead of `Data/`, and plugins are missing.
-3. In the right column (tab **Plugins**), click **Sort Plugins**, then **Sync**, then **Deploy**.
-   The right column must now list the plugins: `FalloutNV.esm`, the DLCs, `Fallout3.esm`,
-   `Anchorage.esm`, … and the TTW plugins. If it is empty, the game will not find them.
-
-   If the column stays empty, the profile is missing its `plugins.txt`. Create an empty one, then
-   click **Refresh Plugins**, **Sort Plugins**, **Sync** and **Deploy** again:
+1. Install **Fallout 3** and **Fallout: New Vegas** with **all DLCs** in Steam; start each once.
+2. In Amethyst (**Wizard → Setup and Installers**) install, in this order: **xNVSE**,
+   **4GB patcher**, **Tale of Two Wastelands 3.4** with its requirements. Never turn on
+   **"Enable Root Folder install"** (right-click on a mod): it deploys the whole mod into the game
+   folder instead of `Data`, and the game no longer finds it.
+3. Tab **Plugins**: **Sort Plugins** → **Sync** → **Deploy**. The list must show `FalloutNV.esm`,
+   `Fallout3.esm`, the DLCs and the TTW plugins. If it stays empty, create the missing file (use
+   your profile name instead of `default`), then **Refresh Plugins** → **Sort Plugins** → **Sync** → **Deploy**:
    ```bash
    touch ~/Games/Amethyst/Fallout\ New\ Vegas/profiles/default/plugins.txt
    ```
-   (Use your profile name instead of `default` if it is different.)
-4. **Test without VR:** in Amethyst choose **`nvse_loader.exe`** → **Run**. The **TTW main menu**
-   must appear. If it does, quit the game.
+4. Test: Amethyst → **`nvse_loader.exe`** → **Run**. The TTW main menu must appear.
 
-Only continue once this works. VR problems are much harder to find when TTW itself is not
-running cleanly.
+## 2. Proton
 
-## Step 2: Set up Proton
+1. Steam → Library → **Tools** → install **Proton Experimental** – the update from 23 Nov 2026 or
+   newer (`experimental-11.0-20261123b`). Older ones and the stable **Proton 11.0** break the
+   headset picture in game (the main menu still works).
+2. Fallout: New Vegas → Properties → Compatibility → **Proton Experimental**.
 
-The tested Proton build contains an OpenXR fix that TTWVR needs.
+If Proton Experimental gives you trouble, the custom build `proton-cachyos-wineopenxr-fix` also works
+(Discord link in the reference project's
+[requirements](https://github.com/ethanfel/ttwvr-linux/blob/07e9ec271b6d10aa4be0880db0e83bb8cd57f973/docs/requirements.md#proton);
+extract it completely into `~/.local/share/Steam/compatibilitytools.d/`, restart Steam, select it as above).
 
-1. Download `proton-cachyos-wineopenxr-fix.tar.gz`. It comes from the Discord channel named in
-   the reference project ([docs/requirements.md](https://github.com/ethanfel/ttwvr-linux/blob/52a6cfce4c3a07e3873e052798b0b65a395595d0/docs/requirements.md), section
-   "Proton"). You need Discord access for it.
-2. Extract the **complete** archive into `~/.local/share/Steam/compatibilitytools.d/`.
-   The folder must contain `proton` and `version`.
-3. Restart Steam. Then Fallout: New Vegas → Properties → Compatibility → select
-   `proton-cachyos-wineopenxr-fix`.
+## 3. SteamVR
 
-Other Proton versions are **not** tested with this guide.
+1. **SteamVR 2.19.5** or newer (tested: branch **beta**, Steam → SteamVR → Properties → Betas).
+2. SteamVR settings → **Video**: render resolution **Custom 100 %** for Fallout: New Vegas (or for
+   all apps if it is not listed) and **90 Hz**.
 
-## Step 3: Set up SteamVR
+## 4. Launch options
 
-1. Install SteamVR. The current beta (2.19.4) worked without problems.
-   - Version **2.19.3** has a bug where the headset loses its connection
-     ([SteamVR-for-Linux #1067](https://github.com/ValveSoftware/SteamVR-for-Linux/issues/1067)).
-     If you are on 2.19.3: SteamVR → Properties → Betas → branch **`linux-temp`**.
-2. In the SteamVR settings → **Video**:
-   - **Render resolution: Custom 100 %**. TTWVR sets the game's image size itself (step 6.4).
-     - Sometimes Fallout: New Vegas does not show up in the per-application settings. In that
-       case, set the resolution to 100 % for **all** applications.
-     - You can also change it in the headset while streaming, though that is a bit fiddly.
-   - Refresh rate: **90 Hz** is a good start. 120 Hz is usually too much for this game.
-
-> **Check these values before playing.** SteamVR sometimes resets them on its own. In my case
-> that was often the reason when performance was suddenly bad.
-
-## Step 4: Steam launch options
-
-Fallout: New Vegas → Properties → General → **Launch options**. Enter this line. It already
-includes everything needed for FSR:
+Fallout: New Vegas → Properties → General → **Launch options** (Amethyst passes them on):
 
 ```
 PROTON_USE_WOW64=1 PROTON_ENABLE_NVAPI=1 PROTON_HIDE_NVIDIA_GPU=0 DXVK_CONFIG="d3d11.disableDirectImageMapping = True" WINEDLLOVERRIDES="d3d9,d3d11,dxgi,d3dcompiler_47=n,b" DISABLE_TTWVR_NEURAL_RENDERING=1 PROTON_FSR4_UPGRADE=0 PROTON_DLSS_UPGRADE=0 PROTON_FFX3_UPGRADE=0 PROTON_FFX4_UPGRADE=0 PROTON_XESS_UPGRADE=0 PROTON_USE_OPTISCALER=0
 ```
 
-| Part | Purpose |
-|---|---|
-| `PROTON_USE_WOW64=1` | **Most important part.** Without it TTWVR cannot load SteamVR's OpenXR runtime, falls back to OpenVR, and arms and hands are twisted. |
-| `DXVK_CONFIG=…` | Required for TTWVR by the reference project |
-| `WINEDLLOVERRIDES=…` | Loads the patched DXVK and the shader compiler from step 6 |
-| `DISABLE_TTWVR_NEURAL_RENDERING=1`, `PROTON_*_UPGRADE=0` | Stops Proton from replacing the built-in FSR |
+## 5. TTWVR
 
-Amethyst passes these launch options on automatically when it starts the game.
+1. Get the complete **TTWVR 1.1.9** archive from the author's Discord
+   ([invite](https://discord.com/invite/ttwvr)) and install it in Amethyst with all its requirements.
+   Name the mod **TTWVR 1.1.9** and do not replace any of its files. Amethyst keeps it in
+   `~/Games/Amethyst/Fallout New Vegas/mods/TTWVR 1.1.9/` – step 6 reads the original files from there.
+2. **Sort Plugins** → **Sync** → **Deploy**.
+3. Start SteamVR, connect the headset, then Amethyst → **`nvse_loader.exe`** → **Run**.
+   `TTWVR.log` (see [Logs](#logs)) must contain `VR backend: OpenXR`.
 
-> I'm not 100 % sure that every part is needed. This is the combination that worked.
-> `PROTON_USE_WOW64=1` is definitely required.
-
-## Step 5: Install TTWVR and start in VR
-
-1. **TTWVR 1.1.7**: get the complete original archive from the author's Discord
-   ([community invite](https://discord.com/invite/ttwvr)) and install it in Amethyst, together
-   with **all** requirements TTWVR lists. Again, no "Root folder install".
-   - The FSR patches in step 6 work **only with exactly 1.1.7**. The original `TTWVR.dll` must
-     have this SHA-256: `119a085a5b0101f0618b8e076a421b4b89e30d72d9b6eae874f4e5af7bd3fb27`
-2. **Sort Plugins** → **Sync** → **Deploy**. The TTWVR plugins must show up in the right column.
-3. Start SteamVR and connect the headset. Then in Amethyst choose **`nvse_loader.exe`** → **Run**.
-
-**First check:** after the game starts, the log at
-`~/.local/share/Steam/steamapps/compatdata/22380/pfx/drive_c/users/steamuser/Documents/My Games/FalloutNV/TTWVR.log`
-must contain:
-
-```
-VR backend: OpenXR
-```
-
-If it says OpenVR, `PROTON_USE_WOW64=1` is missing (step 4).
-
-## Step 6: Enable FSR
-
-TTWVR has FSR built in, but on Linux it is off. The log says
-`vulkan-1.dll is not loaded … the upscaler (DLSS/FSR) is off`. FSR needs three building blocks from
-the reference project:
-- a patched `TTWVR.dll`,
-- a patched 32-bit DXVK,
-- Microsoft's shader compiler `d3dcompiler_47.dll`.
-
-> **DLSS** only works on NVIDIA RTX cards. On AMD, use FSR.
+## 6. Linux patch: FSR, Frame Gen, Ray Tracing
 
 ### 6.1 Build
 
-You need these build tools. On Arch, for example:
-`git`, `python` (3.11+), `meson`, `ninja`, `glslang`, `mingw-w64-gcc`.
-
-The script only reads your original `TTWVR.dll`, changes nothing in the game and writes everything
-to `fsr/out/`. It downloads three things from GitHub:
-- the reference project at commit `52a6cfc`, into `fsr/reference/`,
-- DXVK (revision `cf0a0d9`),
-- the compiler (fixed checksum).
-
-This takes a few minutes. Run it from this folder:
+Install the build tools once (Arch), clone this repo anywhere (for example into your home folder)
+and run the script inside it:
 
 ```bash
-python3 fsr/build_fsr.py "<path to your mod>/TTWVR/NVSE/Plugins/TTWVR.dll"
+sudo pacman -S --needed git python meson ninja glslang mingw-w64-gcc openxr
+git clone https://github.com/Mutex01/TTWVR-Steam-VR-and-Frame-Linux.git
+cd TTWVR-Steam-VR-and-Frame-Linux
+python3 build_mod.py
 ```
 
-Without a path it uses the Amethyst default
-`~/Games/Amethyst/Fallout New Vegas/mods/TTWVR/NVSE/Plugins/TTWVR.dll`.
+The script only reads your original TTWVR files from Amethyst's mod folder
+`~/Games/Amethyst/Fallout New Vegas/mods/TTWVR 1.1.9/` (step 5) and changes nothing there. If your
+TTWVR mod is somewhere else, pass the folder that contains `NVSE/Plugins/TTWVR.dll`:
+`python3 build_mod.py "/path/to/TTWVR 1.1.9"`. It stops unless it finds the original 1.1.9 files.
+Result: **`out/TTWVR 1.1.9 Linux.zip`** inside this repo folder.
 
-At the end it prints checksums. The patched `TTWVR.dll` **must** be
-`ae7dc0d7ba94651af0ccd729122f623d3dbdf0b85c6c787838c04bbc721135d6`, otherwise the script stops.
-The DXVK DLLs are usually reported as "DIFFERENT from author build". That is normal: they depend on
-your compiler version. Source code and patches are the same.
+### 6.2 Install (game closed)
 
-If you use a different mod manager, the steps below work the same way: install the folder
-`fsr/out/TTWVR 1.1.7 Linux FSR-Patch` as a mod that overrides TTWVR. This is untested.
+1. Amethyst → **Install Mod** → `out/TTWVR 1.1.9 Linux.zip`. A tab **Install: TTWVR 1.1.9 Linux**
+   opens: choose the **sun shadows** (table below; *Off* is recommended) and finish.
+   If Amethyst says the mod already exists: **Replace**.
+2. The mod lands at the top: keep it **above** "TTWVR 1.1.9". Disable older Linux/FSR patch mods.
+3. **Deploy.**
 
-### 6.2 Install
+![Amethyst's installer tab: pick the sun shadows, the picture and text explain each level](images/amethyst-installer.png)
 
-Close the game.
+The mod list afterwards (other mods such as an LOD pack may sit in between):
 
-**a) Three DLLs into the game folder** (next to `FalloutNV.exe`). `cp -n` overwrites nothing:
+![Mod order: TTWVR 1.1.9 Linux above TTWVR 1.1.9](images/amethyst-mod-order.png)
 
-```bash
-G=~/.local/share/Steam/steamapps/common/Fallout\ New\ Vegas
-D=fsr/out/dependencies
-cp -n "$D/dxvk/d3d9.dll" "$D/dxvk/dxgi.dll" "$G/"
-cp -n "$D/compiler32.dll" "$G/d3dcompiler_47.dll"
-```
+The mod puts nothing into the game folder and sets up Frame Gen by itself at game start.
+`d3d9.dll`, `dxgi.dll` and `d3dcompiler_47.dll` from older versions of this guide next to
+`FalloutNV.exe` are no longer needed and do no harm.
 
-**b) The patch mod in Amethyst:**
+**Sun shadows** (only matter when Ray Tracing is on in the VR menu):
 
-```bash
-cp -rn "fsr/out/TTWVR 1.1.7 Linux FSR-Patch" ~/Games/Amethyst/Fallout\ New\ Vegas/mods/
-```
+| Level | What you get |
+|---|---|
+| **Off** (recommended) | No dark artifacts on the ground – but also no ray-traced sun shadows: columns, walls and roofs cast no sun shadow. The other ray-traced light stays; a little faster. |
+| **Balanced** | Ray-traced sun shadows: columns and roofs cast their shadows onto the floor and the steps. Most dark blotches are gone, a few remain – in VR they stand out more than in a screenshot. Tested in daylight only. |
+| **Full** (for testing) | All ray-traced sun shadows, but clearly visible dark blotches on the ground and on rocks. Distracting in VR – only for development or testing. |
 
-It contains `NVSE/Plugins/TTWVR.dll` (patched) and `NVSE/Plugins/d3d11.dll` (patched DXVK).
-The `d3d11.dll` **must** be in this folder. The game looks for the dependencies of `TTWVR.dll` in
-the plugin folder, not in the game folder.
+| Off | Balanced | Full |
+|---|---|---|
+| ![Off: no sun shadows, no artifacts](images/shadows-off.jpg) | ![Balanced: column shadows on the floor and steps](images/shadows-balanced.jpg) | ![Full: strong column shadows, dark spots on the stone block at the lower left](images/shadows-full.jpg) |
+| No sun shadows, clean ground | Column shadows on the floor and steps (lower middle) | Strong column shadows; dark spots on the stone block (lower left) |
 
-In Amethyst, enable the mod and give it a **higher priority** than TTWVR, so it wins the conflict.
-In Amethyst's default view the highest priority is at the top, so the patch mod appears **above**
-TTWVR. Then **Deploy**.
+| Balanced: a remaining blotch (dark smudge on the big flat stone, lower right) | Full: dark blotches on the road (middle) |
+|---|---|
+| ![Balanced: a few dark blotches remain](images/shadows-balanced-blotches.jpg) | ![Full: dark blotches](images/shadows-full-blotches.jpg) |
 
-![Amethyst mod list: "TTWVR 1.1.7 Linux FSR-Patch" (priority 23) above "TTWVR" (priority 21)](images/amethyst-modlist.png)
-
-**c) Launch options:** already set in step 4.
+To change it later: point 1 again with the same zip (**Replace**, pick another level), then **Deploy**.
+With an NVIDIA card there is no installer tab: Ray Tracing stays as TTWVR made it (not tested here).
 
 ### 6.3 Check
 
-Start the game and load a save.
+Load a save and set the VR menu as in step 7. `TTWVR.log` must show `FSR: version '3.1.5' … made`;
+with Frame Gen on, `[fg] Frame Gen FILL` lines whose `generated` number is not 0; with Ray Tracing on
+(not on NVIDIA), `RELAX (NRD 4.18.0) made for eye 0`. `TTWVR-linux.log` must show
+`preload: loaded …\TTWVR\linux\dxgi.dll` and `layer: registered` or `layer: already registered`.
 
-- `TTWVR.log` **no longer** shows `vulkan-1.dll is not loaded` or
-  `the upscaler (DLSS/FSR) is off`.
-- Detailed check while the game is running:
-  ```bash
-  python3 fsr/reference/ttwvr-linux/tools/inspect_ttwvr_upscaler.py $(pgrep -f FalloutNV.exe | head -1)
-  ```
-  Expected: `"native_fsr_active": true` and `"native_fsr_failed": false`.
+## 7. Settings
 
-### 6.4 Settings
+In TTWVR's VR menu: **Upscaler** FSR, **Upscaler Level** Quality, **Sharpness** to taste (40–60 %),
+**Frame Gen** On – always worth it, it runs well. **Ray Tracing** only if your PC has the
+performance: it costs a good part of the real frames (here about 34 → 20–27 a second) and about 3 GB
+more video memory; with Frame Gen it still fits in 16 GB. For playing, choose sun shadows **Off** or
+**Balanced** (6.2); **Full** only for testing.
 
-In TTWVR's VR menu:
-- **Upscaler = FSR**
-- **Upscaler Level:** Quality (sharper) / Balanced / Performance (faster)
-- **Resolution:** with FSR this is the **output** size per eye (100 % = 2944×2208).
-- **Sharpness:** to taste.
+> [!WARNING]
+> **Do not change Resolution or other graphics settings in the VR menu while playing.** Each change
+> keeps several GB of video memory until you quit, and the game gets much slower. Change them, then
+> restart the game – the resolution best in `TTWVR.ini` with the game closed (`Resolution=150%`).
+>
+> **After a while of trying things or many game restarts, restart SteamVR completely.** A SteamVR
+> that has been running for hours can slow everything down (Frame Gen then barely helps).
 
-The values are stored in `TTWVR.ini` (with Amethyst: `mods/TTWVR/NVSE/Plugins/TTWVR/TTWVR.ini`).
-Only edit the file while the game is closed, otherwise the menu overwrites it.
-
-What worked best for me is in [In my case](#in-my-case).
-
-## Step 7: Controller bindings
-
-TTWVR only ships bindings for Oculus Touch and Valve Index. SteamVR translates them to the Frame
-automatically. That works, except that the **left Y button is missing**. Fix it like this:
-
-1. Keep SteamVR and the game running.
-2. SteamVR settings → **Controllers → Manage Controller Bindings**
-   (you may need to enable "Advanced Settings" first).
-3. Choose Fallout: New Vegas → **Custom** → **Edit**.
-4. **Left d-pad, up:** add a binding, mode "Button", and for "Click" choose **`secondary_click`**.
-5. **Save.**
-
-**Why the bumpers also fire the trigger:** the Touch controller has no bumpers, so SteamVR's
-automatic translation puts the trigger on both the Frame's trigger and its bumper. If that bothers
-you, remove the `trigger` binding from the bumpers in the same screen. They are then free for
-something else, for example VATS.
-
-## Performance tips
-
-- **CPU at full speed.** This game mostly runs on one CPU core, so CPU clock matters a lot:
-  ```bash
-  bash tools/performance.sh status   # show only
-  bash tools/performance.sh on       # boost on + governor "performance" (asks for sudo)
-  bash tools/performance.sh off      # back to power saving
-  ```
-  This lasts until the next reboot. Keep an eye on the CPU temperature.
-
-  The script is only a starting point. It works well on my system, but you will probably need to
-  adjust it for yours. Treat it as a tip, not a requirement.
-- **90 Hz** instead of 120 Hz.
-- Put the Steam Link adapter **in line of sight** of the play area. A USB 3 extension cable helps
-  with placement.
-
-## In my case
-
-On my system (Threadripper 2950X + RX 7800 XT) the **CPU** was the bottleneck, not the GPU. In VR
-the game draws every frame twice, mostly on one core. It usually ran at about 40–45 fps and still
-felt good as long as it stayed even.
-
-Because of that:
-- **Best result: Resolution 150 %, Balanced, Sharpness 50–60 %.** A lower resolution did **not**
-  make it smoother, since the GPU was not the limit.
-- **More than 150 % is pointless:** at 200 % FSR 4 refuses the size and TTWVR falls back to the
-  older FSR 3.1.
-
-With a faster CPU or a weaker GPU this can look quite different.
+Controllers: nothing to set up; keep SteamVR's default binding.
 
 ## Troubleshooting
 
-| Problem | Cause / fix |
+| Problem | Fix |
 |---|---|
-| Arms and hands twisted | `PROTON_USE_WOW64=1` is missing. The log then does not show `VR backend: OpenXR`. |
-| Headset loses connection, crash | SteamVR 2.19.3 bug → branch `linux-temp` or a newer beta |
-| TTW main menu does not appear, plugins missing | Right column in Amethyst empty → Sort Plugins, Sync, Deploy. No mod installed with "Root folder install". |
-| Performance suddenly bad | SteamVR resolution / refresh rate reset itself (step 3) |
-| `vulkan-1.dll is not loaded` | Patched `TTWVR.dll` not active: check the patch mod in Amethyst |
-| `the helper exited while starting` | `d3d11.dll` is missing from `NVSE/Plugins/` of the patch mod (step 6.2 b) |
-| Frame rate drops to 60 Hz or lower | Try 90 Hz instead of 120 Hz |
-| Stutter despite FSR | Usually CPU, see [Performance tips](#performance-tips) |
+| Arms twisted, log shows OpenVR | `PROTON_USE_WOW64=1` missing (step 4) |
+| Headset picture breaks or goes black in game (menu works), `TTWVR.log` shows `xrEndFrame failed` | Wrong Proton: Proton Experimental from 23 Nov 2026 or newer, not Proton 11.0 (step 2) |
+| TTW menu missing, plugins missing | Redo step 1, point 3. A mod with "Enable Root Folder install": right-click → **Disable Root Folder install** → Deploy |
+| `vulkan-1.dll is not loaded`, `the helper stalled`, `the helper exited while starting`, Ray Tracing shrunk to the upper left | "TTWVR 1.1.9 Linux" not active: move it above "TTWVR 1.1.9", Deploy (6.2) |
+| Dark blotches on the ground with Ray Tracing on | Install the zip again with sun shadows **Off** or **Balanced** (6.2) |
+| Frame Gen on, no effect | `TTWVR-linux.log` missing or older than `TTWVR.log` → mod not deployed (6.2). Otherwise check Frame Gen = On in the VR menu |
+| Very slow, then crash | Video memory full after a resolution or graphics change in-game: restart the game |
+| Performance suddenly bad, Frame Gen barely helps | Quit SteamVR completely and start it again; check that SteamVR kept resolution / refresh rate (step 3) |
 
-Logs:
-- TTWVR: `…/compatdata/22380/pfx/drive_c/users/steamuser/Documents/My Games/FalloutNV/TTWVR.log`
-  (previous run: `TTWVR-prev.log`)
-- SteamVR: `~/.local/share/Steam/logs/`
-- Proton (per launch): `~/.cache/AmethystModManager/launch-logs/`
+### Logs
 
-## Undo everything
+`~/.local/share/Steam/steamapps/compatdata/22380/pfx/drive_c/users/steamuser/Documents/My Games/FalloutNV/`:
+`TTWVR.log` (previous run: `TTWVR-prev.log`), `TTWVR-xrlayer.log` and `TTWVR-linux.log`.
 
-1. **FSR:** see [fsr/ROLLBACK.md](fsr/ROLLBACK.md).
-   - Delete the three DLLs from the game folder.
-   - Disable the patch mod and deploy.
-   - Shorten the launch options back to everything up to and including `DXVK_CONFIG=…`.
-2. **Controllers:** in SteamVR, select "Default" again for Fallout: New Vegas.
-3. **SteamVR branch / resolution:** change them back in SteamVR.
+## Undo
 
-## While playing
+1. Disable "TTWVR 1.1.9 Linux" and **Deploy**.
+2. Set the launch options to
+   `PROTON_USE_WOW64=1 PROTON_ENABLE_NVAPI=1 PROTON_HIDE_NVIDIA_GPU=0 DXVK_CONFIG="d3d11.disableDirectImageMapping = True"`
+3. Optional, game closed: `python3 xrlayer/register_layer.py remove` (the leftover registry entry is
+   harmless without the mod).
 
-- **Do not update TTWVR** while the patch mod is active. The patched DLL only fits 1.1.7 and would
-  override a new version.
-- **Multiplayer:** the patched DLL has a different build ID. You can only play together with people
-  using the same patch.
-- **Back up your saves** now and then:
-  `…/compatdata/22380/pfx/drive_c/users/steamuser/Documents/My Games/FalloutNV/Saves`
+## Contributing
 
-## Share your experience
-
-This guide was tested on one system only. If you try it, please share how it went: what worked,
-what didn't, and which hardware and versions you used. Corrections, tips for other GPUs or
-distributions, and improvements to the guide are very welcome. Feel free to open an issue or
-send a pull request.
+Issues, pull requests and any help are very welcome – for example tests on other GPUs, headsets or
+distributions. Technical background for developers and their AI assistants: [LLM_readme.md](LLM_readme.md).
 
 ## License and sources
 
-- This guide and its scripts are licensed under the [GPL-3.0](LICENSE).
-
-- Reference project: [ethanfel/ttwvr-linux](https://github.com/ethanfel/ttwvr-linux), GPL-3.0.
-  `build_fsr.py` downloads it unmodified at commit `52a6cfc` and uses its patcher and DXVK build.
-- DXVK: [doitsujin/dxvk](https://github.com/doitsujin/dxvk), revision `cf0a0d9`, with the two
-  patches from `reference/…/patches/`
-- This repo distributes **no** game or mod files. Everything is built from your own files.
+GPL-3.0 ([LICENSE](LICENSE)). Downloaded at build time:
+[ethanfel/ttwvr-linux](https://github.com/ethanfel/ttwvr-linux) @ `07e9ec2` (GPL-3.0, unmodified;
+TTWVR patcher and DXVK build), [DXVK](https://github.com/doitsujin/dxvk) @ `cf0a0d9` (built with the
+reference project's two patches) and Microsoft's `d3dcompiler_47.dll` (via mozilla/fxc2, fixed
+checksum). OpenXR headers: your system package (Khronos, Apache-2.0).
