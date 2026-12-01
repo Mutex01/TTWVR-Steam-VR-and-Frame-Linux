@@ -57,6 +57,14 @@ Fallout: New Vegas → Properties → General → **Launch options** (Amethyst p
 PROTON_USE_WOW64=1 PROTON_ENABLE_NVAPI=1 PROTON_HIDE_NVIDIA_GPU=0 DXVK_CONFIG="d3d11.disableDirectImageMapping = True" WINEDLLOVERRIDES="d3d9,d3d11,dxgi,d3dcompiler_47=n,b" DISABLE_TTWVR_NEURAL_RENDERING=1 PROTON_FSR4_UPGRADE=0 PROTON_DLSS_UPGRADE=0 PROTON_FFX3_UPGRADE=0 PROTON_FFX4_UPGRADE=0 PROTON_XESS_UPGRADE=0 PROTON_USE_OPTISCALER=0
 ```
 
+**Optional – start with Steam's Play button:** add this to the end of the launch options. Steam then
+starts `nvse_loader.exe` instead of the launcher; Amethyst is only needed for **Deploy** (deployed
+mods stay in place). Starting from Amethyst keeps working.
+
+```
+bash -c 'exec "${@/FalloutNVLauncher.exe/nvse_loader.exe}"' -- %command%
+```
+
 ## 5. TTWVR
 
 1. Get the complete **TTWVR 1.1.9** archive from the author's Discord
@@ -64,8 +72,9 @@ PROTON_USE_WOW64=1 PROTON_ENABLE_NVAPI=1 PROTON_HIDE_NVIDIA_GPU=0 DXVK_CONFIG="d
    Name the mod **TTWVR 1.1.9** and do not replace any of its files. Amethyst keeps it in
    `~/Games/Amethyst/Fallout New Vegas/mods/TTWVR 1.1.9/` – step 6 reads the original files from there.
 2. **Sort Plugins** → **Sync** → **Deploy**.
-3. Start SteamVR, connect the headset, then Amethyst → **`nvse_loader.exe`** → **Run**.
-   `TTWVR.log` (see [Logs](#logs)) must contain `VR backend: OpenXR`.
+3. Start SteamVR, connect the headset, then Amethyst → **`nvse_loader.exe`** → **Run** (or Steam's
+   **Play** with the optional launch option from step 4). `TTWVR.log` (see [Logs](#logs)) must contain
+   `VR backend: OpenXR`.
 
 ## 6. Linux patch: FSR, Frame Gen, Ray Tracing
 
