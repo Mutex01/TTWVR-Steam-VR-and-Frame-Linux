@@ -1,16 +1,16 @@
 # TTWVR on Linux with SteamVR and the Steam Frame
 
-Play **Tale of Two Wastelands VR** (TTWVR) 1.1.9 on Linux with a **Steam Frame** through **SteamVR**,
+Play **Tale of Two Wastelands VR** (TTWVR) **1.2** on Linux with a **Steam Frame** through **SteamVR**,
 with **FSR**, **Frame Gen** and **Ray Tracing**, using the **Amethyst** mod manager. A script builds
 the Linux mod from your own TTWVR files (based on [ethanfel/ttwvr-linux](https://github.com/ethanfel/ttwvr-linux)).
 
 ## TL;DR
 
-Install TTW and TTWVR 1.1.9 in Amethyst (mod name **TTWVR 1.1.9**), set Fallout: New Vegas to
+Install TTW and TTWVR 1.2 in Amethyst (mod name **TTWVR 1.2**), set Fallout: New Vegas to
 **Proton Experimental** and paste the launch options. Run `python3 build_mod.py` from this repo, install
-`out/TTWVR 1.1.9 Linux.zip` with Amethyst's **Install Mod** (pick sun shadows **Off**), keep it above
-TTWVR 1.1.9 and **Deploy**. In the VR menu: FSR, Quality, Frame Gen on. Do not change resolution or
-graphics settings while playing, and restart SteamVR when it gets slow.
+`out/TTWVR 1.2 Linux.zip` with Amethyst's **Install Mod** (pick sun shadows **Off**), keep it above
+TTWVR 1.2 and **Deploy**. In the VR menu: FSR (1.2 ships with DLSS), Quality, Frame Gen on. Do not change
+resolution or graphics settings while playing, and restart SteamVR when it gets slow.
 
 Tested on one system: Threadripper 2950X (old workstation CPU), RX 7800 XT (upper mid-range GPU,
 Mesa/RADV), Steam Frame, Amethyst 2.6.4, xNVSE 6.4.9. There, **150 % resolution, FSR Quality and
@@ -67,10 +67,12 @@ bash -c 'exec "${@/FalloutNVLauncher.exe/nvse_loader.exe}"' -- %command%
 
 ## 5. TTWVR
 
-1. Get the complete **TTWVR 1.1.9** archive from the author's Discord
+1. Get the complete **TTWVR 1.2** archive from the author's Discord
    ([invite](https://discord.com/invite/ttwvr)) and install it in Amethyst with all its requirements.
-   Name the mod **TTWVR 1.1.9** and do not replace any of its files. Amethyst keeps it in
-   `~/Games/Amethyst/Fallout New Vegas/mods/TTWVR 1.1.9/` – step 6 reads the original files from there.
+   Name the mod **TTWVR 1.2** and do not replace any of its files. Amethyst keeps it in
+   `~/Games/Amethyst/Fallout New Vegas/mods/TTWVR 1.2/` – step 6 reads the original files from there.
+   Still on TTWVR 1.1.9? Use the [1.1.9 version of this guide](https://github.com/Mutex01/TTWVR-Steam-VR-and-Frame-Linux/tree/512eb89)
+   (`git checkout 512eb89`).
 2. **Sort Plugins** → **Sync** → **Deploy**.
 3. Start SteamVR, connect the headset, then Amethyst → **`nvse_loader.exe`** → **Run** (or Steam's
    **Play** with the optional launch option from step 4). `TTWVR.log` (see [Logs](#logs)) must contain
@@ -91,24 +93,24 @@ python3 build_mod.py
 ```
 
 The script only reads your original TTWVR files from Amethyst's mod folder
-`~/Games/Amethyst/Fallout New Vegas/mods/TTWVR 1.1.9/` (step 5) and changes nothing there. If your
-TTWVR mod is somewhere else, pass the folder that contains `NVSE/Plugins/TTWVR.dll`:
-`python3 build_mod.py "/path/to/TTWVR 1.1.9"`. It stops unless it finds the original 1.1.9 files.
-Result: **`out/TTWVR 1.1.9 Linux.zip`** inside this repo folder.
+`~/Games/Amethyst/Fallout New Vegas/mods/TTWVR 1.2/` (step 5) and changes nothing there. If your TTWVR mod is somewhere else, pass the folder that contains `NVSE/Plugins/TTWVR.dll`:
+`python3 build_mod.py "/path/to/TTWVR 1.2"`. It stops unless it finds the original 1.2 files.
+Result: **`out/TTWVR 1.2 Linux.zip`** inside this repo folder.
 
 ### 6.2 Install (game closed)
 
-1. Amethyst → **Install Mod** → `out/TTWVR 1.1.9 Linux.zip`. A tab **Install: TTWVR 1.1.9 Linux**
+1. Amethyst → **Install Mod** → `out/TTWVR 1.2 Linux.zip`. A tab **Install: TTWVR 1.2 Linux**
    opens: choose the **sun shadows** (table below; *Off* is recommended) and finish.
    If Amethyst says the mod already exists: **Replace**.
-2. The mod lands at the top: keep it **above** "TTWVR 1.1.9". Disable older Linux/FSR patch mods.
+2. The mod lands at the top: keep it **above** "TTWVR 1.2". Disable older Linux/FSR patch mods
+   (coming from 1.1.9: disable "TTWVR 1.1.9 Linux" and "TTWVR 1.1.9").
 3. **Deploy.**
 
 ![Amethyst's installer tab: pick the sun shadows, the picture and text explain each level](images/amethyst-installer.png)
 
 The mod list afterwards (other mods such as an LOD pack may sit in between):
 
-![Mod order: TTWVR 1.1.9 Linux above TTWVR 1.1.9](images/amethyst-mod-order.png)
+![Mod order: the Linux mod above TTWVR (picture taken with 1.1.9)](images/amethyst-mod-order.png)
 
 The mod puts nothing into the game folder and sets up Frame Gen by itself at game start.
 `d3d9.dll`, `dxgi.dll` and `d3dcompiler_47.dll` from older versions of this guide next to
@@ -137,12 +139,15 @@ With an NVIDIA card there is no installer tab: Ray Tracing stays as TTWVR made i
 ### 6.3 Check
 
 Load a save and set the VR menu as in step 7. `TTWVR.log` must show `FSR: version '3.1.5' … made`;
-with Frame Gen on, `[fg] Frame Gen FILL` lines whose `generated` number is not 0; with Ray Tracing on
-(not on NVIDIA), `RELAX (NRD 4.18.0) made for eye 0`. `TTWVR-linux.log` must show
-`preload: loaded …\TTWVR\linux\dxgi.dll` and `layer: registered` or `layer: already registered`.
+with Frame Gen on, `[fg] the headset's Direct3D 11 device is used from two threads now (Frame Gen fill)`;
+with Ray Tracing on (not on NVIDIA),
+`RELAX (NRD 4.18.0) made for eye 0`. `TTWVR-xrlayer.log` must show `3 shareable images in place of the
+runtime's`, and `TTWVR-linux.log` must show `preload: loaded …\TTWVR\linux\dxgi.dll` and
+`layer: registered` or `layer: already registered`.
 
 ## 7. Settings
 
+TTWVR 1.2 ships its `TTWVR.ini` with **Upscaler DLSS** and **Performance** – DLSS does not work on AMD.
 In TTWVR's VR menu: **Upscaler** FSR, **Upscaler Level** Quality, **Sharpness** to taste (40–60 %),
 **Frame Gen** On – always worth it, it runs well. **Ray Tracing** only if your PC has the
 performance: it costs a good part of the real frames (here roughly 30–35 → 15–25 a second) and about 3 GB
@@ -166,7 +171,8 @@ Controllers: nothing to set up; keep SteamVR's default binding.
 | Arms twisted, log shows OpenVR | `PROTON_USE_WOW64=1` missing (step 4) |
 | Headset picture breaks or goes black in game (menu works), `TTWVR.log` shows `xrEndFrame failed` | Wrong Proton: Proton Experimental from 23 Nov 2026 or newer, not Proton 11.0 (step 2) |
 | TTW menu missing, plugins missing | Redo step 1, point 3. A mod with "Enable Root Folder install": right-click → **Disable Root Folder install** → Deploy |
-| `vulkan-1.dll is not loaded`, `the helper stalled`, `the helper exited while starting`, Ray Tracing shrunk to the upper left | "TTWVR 1.1.9 Linux" not active: move it above "TTWVR 1.1.9", Deploy (6.2) |
+| `vulkan-1.dll is not loaded`, `the helper stalled`, `the helper exited while starting`, Ray Tracing shrunk to the upper left | "TTWVR 1.2 Linux" not active or built for the wrong version: move it above "TTWVR 1.2", Deploy (6.2) |
+| No upscaling right after installing 1.2 | 1.2's default settings use DLSS: set Upscaler to FSR (step 7), restart the game |
 | Dark blotches on the ground with Ray Tracing on | Install the zip again with sun shadows **Off** or **Balanced** (6.2) |
 | Frame Gen on, no effect | `TTWVR-linux.log` missing or older than `TTWVR.log` → mod not deployed (6.2). Otherwise check Frame Gen = On in the VR menu |
 | Very slow, then crash | Video memory full after a resolution or graphics change in-game: restart the game |
@@ -179,7 +185,7 @@ Controllers: nothing to set up; keep SteamVR's default binding.
 
 ## Undo
 
-1. Disable "TTWVR 1.1.9 Linux" and **Deploy**.
+1. Disable "TTWVR 1.2 Linux" and **Deploy**.
 2. Set the launch options to
    `PROTON_USE_WOW64=1 PROTON_ENABLE_NVAPI=1 PROTON_HIDE_NVIDIA_GPU=0 DXVK_CONFIG="d3d11.disableDirectImageMapping = True"`
 3. Optional, game closed: `python3 xrlayer/register_layer.py remove` (the leftover registry entry is
@@ -194,6 +200,6 @@ distributions. Technical background for developers and their AI assistants: [LLM
 
 GPL-3.0 ([LICENSE](LICENSE)). Downloaded at build time:
 [ethanfel/ttwvr-linux](https://github.com/ethanfel/ttwvr-linux) @ `07e9ec2` (GPL-3.0, unmodified;
-TTWVR patcher and DXVK build), [DXVK](https://github.com/doitsujin/dxvk) @ `cf0a0d9` (built with the
+DXVK build and compiler download; `build_mod.py` applies its TTWVR.dll changes itself for 1.2), [DXVK](https://github.com/doitsujin/dxvk) @ `cf0a0d9` (built with the
 reference project's two patches) and Microsoft's `d3dcompiler_47.dll` (via mozilla/fxc2, fixed
 checksum). OpenXR headers: your system package (Khronos, Apache-2.0).

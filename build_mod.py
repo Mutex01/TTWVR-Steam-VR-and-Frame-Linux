@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Builds the Linux mod for TTWVR 1.1.9 (SteamVR / Steam Frame): FSR, Frame Gen and Ray Tracing.
+"""Builds the Linux mod for TTWVR 1.2 (SteamVR / Steam Frame): FSR, Frame Gen and Ray Tracing.
+(TTWVR 1.1.9: use the repo state of commit 512eb89.)
 
-Only reads your original TTWVR 1.1.9 files and writes into out/ (and reference/). Changes nothing in
-the game. Every input and output is checked against a known SHA-256.
+Only reads your original TTWVR files and writes into out/ (and reference/). Changes nothing in the game.
+Every input and output is checked against a known SHA-256 (see VERSIONS).
 
 Output:
-  out/TTWVR 1.1.9 Linux.zip  the whole mod as one archive. Amethyst: Install Mod -> the installer asks for the
+  out/TTWVR <version> Linux.zip  the whole mod as one archive. Amethyst: Install Mod -> the installer asks for the
                              ray tracing sun-shadow level (FOMOD) -> the mod lands on top, enabled (it must
                              stay ABOVE TTWVR) -> Deploy. Nothing goes into the game folder.
-  out/TTWVR 1.1.9 Linux/     the archive's content as a folder
+  out/TTWVR <version> Linux/     the archive's content as a folder
 
 What the mod contains (see README):
-  NVSE/Plugins/TTWVR.dll                 ethanfel's Linux patch, upscaling through TTWVR's helper
+  NVSE/Plugins/TTWVR.dll                 ethanfel's three Linux patch sites (re-implemented here per version):
+                                         bundled DXVK d3d9, winevulkan lookup, shared output for the helper
   NVSE/Plugins/d3d11.dll                 ethanfel's patched 32-bit DXVK (shared fences)
   NVSE/Plugins/00_TTWVR_Linux.dll        small xNVSE plugin: loads TTWVR/linux/*.dll early by full path and
                                          registers the OpenXR layer (xrlayer/ttwvr_linux_plugin.cpp)
@@ -28,28 +30,31 @@ pictures in fomod/images/ copied from images/):
   full                TTWVR.dll unchanged composite + RELAX helper: all RT sun shadows, dark blotches on AMD
 
 Usage:  python3 build_mod.py [TTWVR mod folder] [--rt-relax auto|on|off] [--diagnose]
-        TTWVR mod folder = the folder with NVSE/Plugins/TTWVR.dll (default: Amethyst's "TTWVR 1.1.9" or "TTWVR")
+        TTWVR mod folder = the folder with NVSE/Plugins/TTWVR.dll (default: Amethyst's "TTWVR 1.2" or "TTWVR")
 """
 import hashlib, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'out'
-MOD = OUT / 'TTWVR 1.1.9 Linux'
 REF_URL = 'https://github.com/ethanfel/ttwvr-linux.git'
-REF_COMMIT = '07e9ec271b6d10aa4be0880db0e83bb8cd57f973'   # "Support TTWVR 1.1.9 Linux DLSS and Vulkan FSR"
+REF_COMMIT = '07e9ec271b6d10aa4be0880db0e83bb8cd57f973'   # DXVK build + d3dcompiler_47 (setup_linux.prepare)
 REF = HERE / 'reference' / 'ttwvr-linux'
 
-SHA = {  # original TTWVR 1.1.9 files -> expected results
-    'TTWVR.dll': ('1cffc5d2387d9745cfb5fd52512071bb5b58533e39be7d79ca3a5813d876624d',
-                  '312423a1d4c8cef7ad0255b1b8d7ba0a4e66096813097dc3885d1e35e503413c'),
-    'ttwvr_dlss_host.exe': ('2be55d163cdafad28f869912b590c52deb6ed669cca691759f2b864bf48c93e4',
-                            '10248443ce59178cc3d38786cc5bfdff90544f618c0699434971eec28d1eac7d'),
-    'ttwvr_rt_host.exe': ('0628e8ab08b33e17489148bf4ecc4f70720143f4fbe800c48e7120f6a5fa06de',
-                          '785e9203f4bd84ee70ba530936b580b8835e7a2be957775b5f9ed2e8d227f9ff'),
+# Per TTWVR release: original file checksums, TTWVR.dll file offsets of the patch sites and the expected
+# results. (1.1.9 had the same helper patch sites; its TTWVR.dll sites were 0x5c3dbc/0xd5c1e0/0x5d85e5/0xD7058E/0xd5d4c0.)
+VERSIONS = {
+    '1.2': dict(
+        dll='31625212d1d9e9a70f427d18435bdc1cf38b7f7c6c5079795f9b21b3fdfc6950',
+        dlss='2904e1a6cfc2dfd7ad714ab5f5a5bc661a8f27e0f1bf2fb8e9ac49225cd69a2d',
+        rt='e95d92575c41bf7211aadb99d9ce704d55efa81670c187f8cba746ab7ec1fc73',
+        renderer=0x5ee85c, loader=0xdb5df0, capability=0x603b75, shadow=0xdca1de, cmdline=0xdb70d0,
+        out_full='a965327c208a9cb5e47a8df6476078e72df24ca9c775f21574d390007e0c16e4',
+        out_balanced='98f804e354e412d4af18802653bf250e2c748e38813f126bc982a0f50e094ec6',
+        out_dlss='59ba1629238f1103b7296fbbc24c13606f66db9f362891125000f101fe65aeb8',
+        out_rt_relax='9041c70c6ede821a842ac4ae86d3d5027f89a289e0a2e65966d5bd731aed4347',
+        out_rt_off='3cb6bd37c62bde99d3ccb650285eabfcb3f236b63992df454f73ff9b1b116434'),
 }
-SHA_TTWVR_BALANCED = '7e93fec7a5e854371a1333f2877d29077008a14b36bb9777448b76b02a516994'  # + patch_rt_shadow
-SHA_RT_SUN_OFF = 'f23403e760bff4b892d8f7371706af6ac9e7ec25e69cae94591bc60b1fc1a819'      # patch_rt_host(sun_off)
 PLUGIN = '00_TTWVR_Linux.dll'   # must sort before CrashLogger.dll etc. (xNVSE preloads alphabetically)
 
 # Sun-shadow levels offered by the FOMOD installer (RELAX builds only):
@@ -123,12 +128,26 @@ def patch_rt_host(data, sun_off=False):
     return bytes(b)
 
 
-def patch_rt_shadow(data):
+def patch_ttwvr_dll(data, v):
+    """TTWVR.dll: ethanfel's three Linux changes (tools/experimental_author_dlss.py, native_fsr=False),
+    re-implemented with per-version offsets (for 1.1.9 this gave exactly ethanfel's 312423a1).
+      renderer:   NOP the "d3d9 is already DXVK" early-out -> TTWVR loads its bundled ttwvr_dxvk_d3d9.dll
+      loader:     look up winevulkan.dll instead of vulkan-1.dll (UTF-16, same 32-byte slot)
+      capability: call eax (direct headset-image output getter) -> xor eax,eax = full-size shared output"""
+    b = bytearray(data)
+    put(b, v['renderer'], bytes.fromhex('0f8589010000'), b'\x90' * 6, 'TTWVR.dll renderer')
+    put(b, v['loader'], 'vulkan-1.dll'.encode('utf-16le').ljust(32, b'\0'),
+        'winevulkan.dll'.encode('utf-16le').ljust(32, b'\0'), 'TTWVR.dll loader')
+    put(b, v['capability'], bytes.fromhex('ffd0'), bytes.fromhex('31c0'), 'TTWVR.dll capability')
+    return bytes(b)
+
+
+def patch_rt_shadow(data, offset):
     """TTWVR.dll: with RELAX (no Ray Reconstruction) the RT sun visibility l.a darkens too much - dark soft
     blotches on the ground. The composite shader is HLSL text compiled at runtime; gain 3 on l.a keeps the
     real sun shadows and removes most blotches (tested in game on an RX 7800 XT). Same length."""
     b = bytearray(data)
-    put(b, 0xD7058E, b'float v = saturate(l.a);', b'float v=saturate(l.a*3);', 'rt shadow')
+    put(b, offset, b'float v = saturate(l.a);', b'float v=saturate(l.a*3);', 'rt shadow')
     return bytes(b)
 
 
@@ -165,7 +184,7 @@ def build_plugin(plugins):
         sys.exit(f'{PLUGIN}: NVSE exports missing - stopping.')
 
 
-def fomod_config():
+def fomod_config(version):
     """FOMOD installer (fomod/ModuleConfig.xml): everything under NVSE/ plus one sun-shadow level."""
     plugins = ''.join(f'''
           <plugin name="{title}">
@@ -179,7 +198,7 @@ def fomod_config():
           </plugin>''' for key, title, dll, rt, image, desc in LEVELS)
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
-  <moduleName>TTWVR 1.1.9 Linux</moduleName>
+  <moduleName>TTWVR {version} Linux</moduleName>
   <requiredInstallFiles>
     <folder source="NVSE" destination="NVSE"/>
   </requiredInstallFiles>
@@ -224,35 +243,46 @@ def main():
     diagnose = '--diagnose' in args
     args = [a for a in args if a != '--diagnose']
     mods = Path.home() / 'Games/Amethyst/Fallout New Vegas/mods'
-    src = Path(args[0]).expanduser() if args else next(
-        (p for p in (mods / 'TTWVR 1.1.9', mods / 'TTWVR') if (p / 'NVSE/Plugins/TTWVR.dll').is_file()), mods / 'TTWVR')
+    known = {v['dll']: name for name, v in VERSIONS.items()}
+    if args:
+        src = Path(args[0]).expanduser()
+    else:
+        cands = [mods / 'TTWVR 1.2', mods / 'TTWVR']
+        src = next((p for p in cands if (p / 'NVSE/Plugins/TTWVR.dll').is_file()
+                    and sha((p / 'NVSE/Plugins/TTWVR.dll').read_bytes()) in known), cands[0])
     files = {'TTWVR.dll': src / 'NVSE/Plugins/TTWVR.dll',
              'ttwvr_dlss_host.exe': src / 'NVSE/Plugins/TTWVR/ttwvr_dlss_host.exe',
              'ttwvr_rt_host.exe': src / 'NVSE/Plugins/TTWVR/ttwvr_rt_host.exe'}
     data = {}
     for name, path in files.items():
         if not path.is_file():
-            sys.exit(f'Not found: {path}\nPass your original TTWVR 1.1.9 mod folder as the first argument.')
+            sys.exit(f'Not found: {path}\nPass your original TTWVR 1.2 mod folder as the first argument.')
         data[name] = path.read_bytes()
-        if sha(data[name]) != SHA[name][0]:
-            sys.exit(f'{path} is not the original TTWVR 1.1.9 file (or already patched) - stopping.')
+    version = known.get(sha(data['TTWVR.dll']))
+    if not version:
+        sys.exit(f'{files["TTWVR.dll"]} is not an original TTWVR {" or ".join(VERSIONS)} file (or already patched) - stopping.')
+    v = VERSIONS[version]
+    for name, key in (('ttwvr_dlss_host.exe', 'dlss'), ('ttwvr_rt_host.exe', 'rt')):
+        if sha(data[name]) != v[key]:
+            sys.exit(f'{files[name]} is not the original TTWVR {version} file - stopping.')
+    print(f'TTWVR {version} found in {src}')
+    MOD = OUT / f'TTWVR {version} Linux'
     use_relax = relax == 'on' or (relax == 'auto' and not nvidia_present())
 
     fetch_reference()
     sys.path.insert(0, str(REF / 'tools'))
-    import setup_linux                                  # reference tool, unmodified
-    from experimental_author_dlss import build          # reference patcher, unmodified
+    import setup_linux                                  # reference tool, unmodified (DXVK, d3dcompiler_47)
 
-    full = bytes(build(data['TTWVR.dll'], native_fsr=False))
+    full = patch_ttwvr_dll(data['TTWVR.dll'], v)
     dlss = patch_dlss_host(data['ttwvr_dlss_host.exe'])
-    checks = [('TTWVR.dll', full, SHA['TTWVR.dll'][1]), ('ttwvr_dlss_host.exe', dlss, SHA['ttwvr_dlss_host.exe'][1])]
+    checks = [('TTWVR.dll', full, v['out_full']), ('ttwvr_dlss_host.exe', dlss, v['out_dlss'])]
     if use_relax:  # three sun-shadow levels; NVIDIA keeps Ray Reconstruction and the original helper
-        dll = {'full': full, 'balanced': patch_rt_shadow(full)}
+        dll = {'full': full, 'balanced': patch_rt_shadow(full, v['shadow'])}
         rt = {'relax': patch_rt_host(data['ttwvr_rt_host.exe']),
               'off': patch_rt_host(data['ttwvr_rt_host.exe'], sun_off=True)}
-        checks += [('TTWVR.dll (balanced)', dll['balanced'], SHA_TTWVR_BALANCED),
-                   ('ttwvr_rt_host.exe', rt['relax'], SHA['ttwvr_rt_host.exe'][1]),
-                   ('ttwvr_rt_host.exe (sun off)', rt['off'], SHA_RT_SUN_OFF)]
+        checks += [('TTWVR.dll (balanced)', dll['balanced'], v['out_balanced']),
+                   ('ttwvr_rt_host.exe', rt['relax'], v['out_rt_relax']),
+                   ('ttwvr_rt_host.exe (sun off)', rt['off'], v['out_rt_off'])]
     else:
         dll, rt = {'full': full}, {}
     for name, blob, want in checks:
@@ -261,7 +291,7 @@ def main():
     if diagnose:  # helper writes its verbose log into TTWVR.log ('"%s" %lu "%s" 0' -> ... 1)
         for key in dll:
             b = bytearray(dll[key])
-            put(b, 0xd5d4c0, b'"%s" %lu "%s" 0\0', b'"%s" %lu "%s" 1\0', 'diagnose')
+            put(b, v['cmdline'], b'"%s" %lu "%s" 0\0', b'"%s" %lu "%s" 1\0', 'diagnose')
             dll[key] = bytes(b)
 
     if MOD.exists():
@@ -278,7 +308,7 @@ def main():
             (MOD / 'shadows' / key).mkdir(parents=True, exist_ok=True)
             (MOD / 'shadows' / key / 'ttwvr_rt_host.exe').write_bytes(blob)
         (MOD / 'fomod/images').mkdir(parents=True)
-        (MOD / 'fomod/ModuleConfig.xml').write_text(fomod_config(), encoding='utf-8')
+        (MOD / 'fomod/ModuleConfig.xml').write_text(fomod_config(version), encoding='utf-8')
         for level in LEVELS:
             shutil.copy2(HERE / 'images' / level[4], MOD / 'fomod/images' / level[4])
     else:
@@ -302,7 +332,7 @@ def main():
     print('\nRay Tracing:', 'RELAX denoiser; sun-shadow level chosen in the installer (off = default, balanced, full)'
           if use_relax else 'original helper kept (NVIDIA: Ray Reconstruction)')
     print(f'Done: {archive}\nNext: Amethyst -> Install Mod -> '
-          + ('choose the sun-shadow level -> ' if use_relax else '') + 'keep it above TTWVR -> Deploy   (see README)')
+          + ('choose the sun-shadow level -> ' if use_relax else '') + f'keep it above TTWVR {version} -> Deploy   (see README)')
 
 
 if __name__ == '__main__':

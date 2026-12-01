@@ -7,8 +7,8 @@ making Windows worse, and (3) reproduce, debug and test. The user guide is [READ
 
 Date: 2026-12-01. Machine: AMD RX 7800 XT 16 GB (Mesa RADV), Threadripper 2950X (Zen+, the game is CPU-bound), Steam Frame.
 
-**How to read:** TTWVR developer: §0.3 → §4 (each R links its evidence in §3) → §5.1 and §5.7. Contributors to this
-repo: §2, §3.12, §5.3–5.6, §8.
+**How to read:** TTWVR developer: §0.3 → §0.4 (what 1.2 changed) → §4 (each R links its evidence in §3) → §5.1 and
+§5.7. Contributors to this repo: §0.4, §2, §3.12, §5.3–5.6, §8.
 
 ## 0. Orientation
 
@@ -16,10 +16,10 @@ repo: §2, §3.12, §5.3–5.6, §8.
 
 | Component | Version / identity |
 |---|---|
-| TTWVR | 1.1.9. Original `TTWVR.dll` sha256 `1cffc5d2…`, `ttwvr_dlss_host.exe` `2be55d16…`, `ttwvr_rt_host.exe` `0628e8ab…`. The log banner still says `TTWVR 1.1.8 loading` |
+| TTWVR | **1.2** (current; the package supports it since 2026-12-01, §0.4). Original `TTWVR.dll` sha256 `31625212…`, `ttwvr_dlss_host.exe` `2904e1a6…`, `ttwvr_rt_host.exe` `e95d9257…`; banner `TTWVR 1.2 loading … build 6DAA2967` (the patched DLL's id). **1.1.9** still supported (most findings in §1–§5 were made on it): `1cffc5d2…`, `2be55d16…`, `0628e8ab…`; its banner said `TTWVR 1.1.8 loading` |
 | xNVSE | 6.4.9 (`nvse_1_4.dll`, `nvse_steam_loader.dll` with plugin preload) |
 | SteamVR | 2.19.5, now 2.19.6 (`OpenXR: runtime 'SteamVR/OpenXR' 2.19.6`). Custom 100 %, 90 Hz. 2.19.3 drops the connection |
-| Proton | `proton-cachyos-wineopenxr-fix` = cachyos-11.0-20261015-slr, run as WoW64 (`PROTON_USE_WOW64=1`). Its DXVK is v3.1.1-97-pcos, vkd3d-proton 5656 |
+| Proton | Now Proton Experimental ≥ `experimental-11.0-20261123b` (recommended, §6.2; the 1.2 test ran on it). Most findings: `proton-cachyos-wineopenxr-fix` = cachyos-11.0-20261015-slr. Both run as WoW64 (`PROTON_USE_WOW64=1`). CachyOS: DXVK v3.1.1-97-pcos, vkd3d-proton 5656 |
 | Our 32-bit DXVK | v3.1.1-188-gcf0a0d90 plus two patches from ethanfel/ttwvr-linux @ `07e9ec2` |
 | Mod manager | Amethyst Mod Manager 2.6.4 (deploys by symlink here; the default is hardlink) |
 
@@ -32,22 +32,27 @@ repo: §2, §3.12, §5.3–5.6, §8.
   `<logs>` = `<prefix>/drive_c/users/steamuser/Documents/My Games/FalloutNV`.
 - Addresses: `TTWVR.dll` is 32-bit with image base `0x10000000`. At runtime it is relocated (seen at `0x752d0000` and
   `0x75fb0000`), so rebase live reads. File offset = VA − `0x10000C00` in `.text` and VA − `0x10001000` in `.rdata`.
-  TTWVR.dll `.data`: file = VA − `0x10001200` (e.g. `0x11377E58` ↔ file `0x1376C58`).
+  TTWVR.dll 1.1.9 `.data`: file = VA − `0x10001200` (e.g. `0x11377E58` ↔ file `0x1376C58`).
   The helpers are x64 with image base `0x140000000`, and file offset = VA − `0x140000C00` in `.text`. Helper `.rdata`:
   dlss host file = VA − `0x140001400`, rt host file = VA − `0x140001800`. "file 0x…" is a raw file offset.
-- shas are SHA-256 prefixes unless stated otherwise. Full values: `build_mod.py` (`SHA`, `SHA_TTWVR_BALANCED`, `SHA_RT_SUN_OFF`).
+- **Version of an address:** unless marked "1.2", every TTWVR.dll VA and file offset in §0.3 and §1–§5 is from
+  **1.1.9**. §0.4 maps the important ones to 1.2. TTWVR.dll 1.2: file = VA − `0x10000C00` in `.text`, VA − `0x10001000`
+  in `.rdata` **and** `.data`. The helpers' code and patch offsets are the same in both versions.
+- shas are SHA-256 prefixes unless stated otherwise. Full values: `build_mod.py` (`VERSIONS`, one entry per TTWVR release).
 - Evidence such as `framegen/research/*.md`, `fgwatch`, probes and test harnesses lives in the private working tree,
   **not** in this public repo (see §5.3).
 
 ### 0.3 TL;DR
 
-**What a Linux (AMD) user needs today.** `build_mod.py` builds all of it from the user's own TTWVR 1.1.9 files.
-1. A Proton with 32-bit OpenXR **and** the wineopenxr layer-array fix (§3.3, §6). Today that is the CachyOS
-   "wineopenxr-fix" build. Proton Experimental ≥ 20261123b has the fix and ran the package in three short sessions on 2026-12-01 (§6.2); the README now recommends it. Always run with `PROTON_USE_WOW64=1`.
-2. `TTWVR.dll` with ethanfel's 22-byte patch (3 sites) and, only for the level "Balanced", our RT shader-text edit
-   (24-byte span at file `0xD7058E`, 15 bytes differ).
+**What a Linux (AMD) user needs today.** `build_mod.py` builds all of it from the user's own TTWVR 1.2 (or 1.1.9) files.
+The list is the same for both versions; only TTWVR.dll's offsets differ (§0.4).
+1. A Proton with 32-bit OpenXR **and** the wineopenxr layer-array fix (§3.3, §6). Proton Experimental ≥ 20261123b
+   has the fix. It ran the package on 2026-12-01 in three short sessions with 1.1.9 (§6.2) and in the first 1.2 run
+   (§0.4), and the README recommends it. The CachyOS "wineopenxr-fix" build is the fallback. Always run with `PROTON_USE_WOW64=1`.
+2. `TTWVR.dll` with ethanfel's 22-byte patch (3 sites; `build_mod.py` re-implements it per version) and, only for the
+   level "Balanced", our RT shader-text edit (24-byte span at file `0xdca1de` in 1.2, `0xD7058E` in 1.1.9; 15 bytes differ).
 3. `ttwvr_dlss_host.exe`: 143 bytes that skip FSR 4.x. Its first dispatch takes about 5 s and trips TTWVR's 3 s stall guard.
-4. `ttwvr_rt_host.exe`: a same-length patch that forces test bit 30 (RELAX): 12 bytes at file `0x13CDB` for the levels
+4. `ttwvr_rt_host.exe` (same offsets in 1.2 and 1.1.9): a same-length patch that forces test bit 30 (RELAX): 12 bytes at file `0x13CDB` for the levels
    "Balanced" and "Full"; the default level "Off" uses a 20-byte span at file `0x13CD4` (14 bytes differ) that also
    sets bit 27 (no RT sun shadows). Without Ray Reconstruction, the light is otherwise delivered at half size and stays noisy.
 5. An OpenXR API layer that gives TTWVR **shareable** copies of the swapchain images. Without it Frame Gen never starts.
@@ -58,7 +63,8 @@ repo: §2, §3.12, §5.3–5.6, §8.
 
 **Symptom → cause → workaround → developer fix.** All proposed fixes keep Windows behaviour unchanged by default: each
 runs only when today's call fails, when a capability is missing or under Wine, or is a new setting whose default is
-today's behaviour (R4's longer first-frame grace also applies on Windows, harmlessly).
+today's behaviour (R4's longer first-frame grace also applies on Windows, harmlessly). Addresses in the table are
+1.1.9 VAs; the 1.2 equivalents are in §0.4.
 
 | Linux symptom | Root cause (address) | Our workaround today | Developer fix |
 |---|---|---|---|
@@ -79,7 +85,100 @@ patch for the default level "Off" until R6(a) adds an Off setting, and "Balanced
 Still needed until R7, R8 and the Proton fix arrive: the patched DXVK d3d11/dxgi, the compiler DLL, the launch options
 and a fixed Proton. Cross-play with Windows needs a byte-identical `TTWVR.dll` (§3.11).
 
-### 0.4 Test status (2026-12-01)
+### 0.4 TTWVR 1.2 port (2026-12-01)
+
+TTWVR 1.2 needs **exactly the same Linux changes** as 1.1.9. Only TTWVR.dll's offsets moved; both helpers take the same
+patches at the same offsets. Two independent adversarial verifiers checked the port [P]. One checked all five TTWVR.dll
+sites by disassembly, cross-references and RTTI and reproduced all known 1.1.9 shas (312423a1, 7e93fec7, a5d0bca6 and
+the three helper shas). Both checked the helper patch sites, and the second reproduced the 1.1.9 helper shas 10248443,
+785e9203 and f23403e7. ethanfel's `experimental_author_dlss.build()`
+accepts only the shas of 1.1.3–1.1.9 (otherwise `ValueError`), and his repo has no 1.2 support yet (latest commit
+2026-11-30). So `build_mod.py` now applies his three TTWVR.dll edits itself (`patch_ttwvr_dll`, per-version table
+`VERSIONS`); for 1.1.9 it reproduced his `312423a1` byte for byte. 1.1.9 support was then dropped from the builder
+(1.1.9: repo state of commit `512eb89`). His repo is still fetched, but only for
+`setup_linux.prepare` (DXVK build and `d3dcompiler_47`).
+
+| Patch site (bytes) | 1.1.9 file | 1.2 file | Same code in 1.2? (1.1.9 VA → 1.2 VA) |
+|---|---|---|---|
+| renderer: `0f 85 89 01 00 00` → 6× `90` | `0x5c3dbc` | `0x5ee85c` | [P] the d3d9 ordinal-`0x6e61` early-out before `LoadLibraryA("ttwvr_dxvk_d3d9.dll")`, `0x105c49bc` → `0x105ef45c`, instruction-identical |
+| loader: UTF-16 `vulkan-1.dll` → `winevulkan.dll` (32-byte slot) | `0xd5c1e0` | `0xdb5df0` | [P] the only UTF-16 `vulkan-1.dll`; its only reference is the Vulkan lookup `0x10769570` → `0x10606ab0` |
+| capability: `ff d0` → `31 c0` | `0x5d85e5` | `0x603b75` | [P] `call eax` on OpenXRBackend vtable +0x60 (still `mov al,1; ret`: `0x1086a2b0` → `0x108a1170`), stored to `0x11ded219` → `0x11e4a2e1` |
+| shadow gain ("Balanced"): `float v = saturate(l.a);` → `float v=saturate(l.a*3);` | `0xD7058E` | `0xdca1de` | [P] inside the byte-identical 2906-byte composite HLSL; its only reference is `.data` `0x11377e58` → `0x113d20a8` |
+| `--diagnose`: `"%s" %lu "%s" 0` → `… 1` | `0xd5d4c0` | `0xdb70d0` | [P] used for both helper launches (1.2: `0x10604dc8` dlss, `0x106157f8` rt) |
+| dlss host, FSR-4 skip (143 bytes) | `0xdab7`, `0xdcfd`, cave `0x41ad0`, `0x218`, string `0x4bf80` | same | [P] code-identical: the 13 differing bytes are the PE and debug-directory timestamps and the PDB age; the cave is still zero padding |
+| rt host, bit 30 / bits 30+27 | `0x13CDB` / `0x13CD4` | same | [P] patch site and bit consumers (`0x140014b03` bit 30, `0x140014b0b` bit 27) identical |
+
+| File (sha256 prefix) | 1.1.9 original → patched | 1.2 original → patched |
+|---|---|---|
+| `TTWVR.dll`, levels Off and Full | `1cffc5d2` → `312423a1` | `31625212` → `a965327c` |
+| `TTWVR.dll`, level Balanced | → `7e93fec7` | → `98f804e3` |
+| `ttwvr_dlss_host.exe` | `2be55d16` → `10248443` | `2904e1a6` → `59ba1629` |
+| `ttwvr_rt_host.exe`, RELAX (Balanced, Full) | `0628e8ab` → `785e9203` | `e95d9257` → `9041c70c` |
+| `ttwvr_rt_host.exe`, bits 30+27 (Off) | → `f23403e7` | → `3cb6bd37` |
+| multiplayer build id (§3.11): original / Off+Full / Balanced | `E97EE8B9` / `031E4E57` / `85689AD1` | `3E57903B` / `6DAA2967` / `6C43405F` (Off+Full seen in the log; the other two computed as SHA-1 prefixes) |
+
+**Still needed on 1.2:**
+- The three TTWVR.dll edits (table above) [P].
+- The FSR-4 skip: the 3000 ms guard is unchanged (`cmp eax,0xbb8` at `0x1060331c`; 1.1.9 `0x1083e53c`), and the
+  bundled FidelityFX DLLs are byte-identical [P].
+- RELAX: TTWVR.dll still sizes the RT light 2x unconditionally. The 18-byte pattern of 1.1.9 `0x105C7E55` occurs once
+  in 1.2, at `0x105f64f5` [P]. The test bits still live at RT block `+0xAE0` (block still 0xB40 bytes, version 0xF). Its
+  only writer is the `rt debug` setter (`0x105e84ae` → `0x1061466e`), so 1.2 does not set bit 30 by itself [L].
+- The OpenXR layer: the headset-image export (vfunc +0x5c, `0x108316f0` → `0x10867430`) and the swapchain-create
+  helper (`0x10866370`, 7 callers with the same arguments) match up to member offsets [L].
+- The patched d3d11/dxgi and the compiler: imports (368), OpenXR function and extension names (87), D3D/DXGI IID
+  references, UTF-16 strings and `NVVR_*` exports are identical. There are no new Wine, Vulkan, fence or
+  shared-texture strings [L: "nothing new" is a diff result]. The bundled `ttwvr_dxvk_d3d9.dll`, `openvr_api.dll`,
+  FidelityFX and DLSS DLLs are byte-identical [P].
+- OneFrame is still the built-in default: table entry at file `0xaa229c` (VA `0x10aa329c`) [P]. `[Stereo]` is still not needed.
+
+**Changed in 1.2 (relevant for Linux work):**
+- **The `[fg] Frame Gen FILL, the last … s: … generated …` statistics line is gone** (1.1.9 string VA `0x10d83580`,
+  xref `0x10861d97`; 13 instead of 14 `[fg]` strings) [P]. Count frames with SteamVR's `vrlink_aftm_*.csv` or the
+  layer's `stats: … releases=` lines instead (§5.1). The fill start is visible as `[fg] the headset's Direct3D 11 device
+  is used from two threads now (Frame Gen fill): its context made thread-safe` [P, 1.2 log].
+- Built-in defaults: `Debug/bLogPerf`, `Debug/bLogShots` and `Hands/bLogSelfGeometry` changed from 1 to 0. Only
+  without the ini key: `VR/fResolution` 2.00 → 1.50 and `VR/sUpscalerLevel` Quality → Performance [P]. With bLogPerf 0
+  the `[perf]` lines (e.g. `[dlss host] [perf] frame gen: … GPU`) probably no longer appear: there were none in the 1.2
+  test log [L]. `[Debug]` is not read from the ini, so turning them back on needs a table edit (entry VA `0x10aa3dac`) [L].
+- The shipped `TTWVR.ini` has `Upscaler=DLSS` and `Upscaler Level=Performance`, so AMD users must pick FSR in the VR menu
+  (README step 7). There are 20 `[VR]` keys (menu table VA `0x10aa4128`). Two are new: `Camera Tracking`
+  (Body/bCameraTracking, Off) and `Drop Weapons` (VR/bDropWeapons, On). None was renamed or removed, and there is still
+  no `[Stereo]` section [P].
+- Submit: the xrEndFrame method (vtable +0x3c, `0x1082d000` → `0x10862d40`) builds 12 quad structs instead of 11. It
+  creates no new swapchain and calls no new XR function [L]. This is fine with the fixed wineopenxr (Proton Experimental
+  ≥ 20261123b). The static 17-layer maximum of §3.3 may now be 18 [G, not re-derived].
+- RT god-ray ghosting fix: all 9 "brought up to the eye's size" compute shaders (SPIR-V) gained a new function
+  `AirBtw`, switched on in 4 variants (`OpBranchConditional %true`) [P]. It reads `lightIn`, `histZIn` and the `second`
+  push constant and assumes the 2x light (`block/2`). So on AMD it relies on RELAX like the rest of the up-sample [L].
+  Its effect with the level Off is untested; bit 27 changes what the `second` slot holds [G].
+- The "black borders on certain hardware" RT fix was not located. It is not in the helpers, the up-sample recorder, the
+  crop code or the composite HLSL. `TTWVR.dat` (+3100 bytes) was not checked [G].
+- rt host: three code changes, all for logging. The lamp line became verbose-only (`0x14000cc62`). The caps for "a job
+  took … ms" (`0x14001acaa`) and "a job was slow on the card" (`0x14001af2c`) dropped from 40 and 60 lines to 10.
+  `.rdata` (including the NRD/DXIL shaders) is identical apart from the PDB age [P].
+- The banner now names the right version, with the build id: `TTWVR 1.2 loading (xNVSE 06040090), build 6DAA2967` [P].
+- Moved globals, for memory readers such as fgwatch (§5.3):
+  - [P] export counts `0x11ded750/754` → `0x11e4a818/81c`; generation and last indices → `0x11e4a820/824/828`;
+    capability `0x11ded219` → `0x11e4a2e1`; direct output `0x11ded218` → `0x11e4a2e0`; fill start `0x10758ea0` → `0x106018f0`;
+    OpenXRBackend members shifted by +0x1c0 (mutex `+0x2b84` → `+0x2d44`);
+  - [L] settings `0x113840c0` → `0x113de3b0`; FG manager `0x1201bcd8` → `0x1207a5f8`; frame mode `+0xce0` → `+0xce4`.
+
+**Test status on 1.2** [P]: one in-game run on 2026-12-01, 23:11–23:19, with the package at level Off (TTWVR.dll
+`a965327c`, rt_host `3cb6bd37`), Proton Experimental and SteamVR 2.19.6 at 90 Hz. Results:
+- `00_TTWVR_Linux.dll`: preload, query and layer registration OK;
+- `VR backend: OpenXR`;
+- FSR 3.1.5 on both eyes after the FSR-4 skip, at 150 % Quality (2944x2208 → 4480x3360);
+- Frame Gen fill started (the line above). The layer counted ~77 releases/s per eye, averaged over the session
+  including loading;
+- 9 swapchains with shareable twins;
+- VRAM peak ~12 GB, no error lines.
+
+**Not yet tested on 1.2:** how Ray Tracing looks (a second run, 23:24–23:28, turned RT on for about 100 s with level
+Off: helper ready without Ray Reconstruction, RELAX made for both eyes; no RT-specific visual report yet), the new AirBtw
+path, the levels Balanced/Full (never ran on 1.2), multiplayer, long sessions, and a frame count from `vrlink_aftm_*.csv`.
+
+### 0.5 Test status (2026-12-01)
 
 | Item | Status |
 |---|---|
@@ -90,6 +189,7 @@ and a fixed Proton. Cross-play with Windows needs a byte-identical `TTWVR.dll` (
 | FOMOD package (3 levels) | [P] simulated with Amethyst 2.6.4's own parser/installer on the current zip: default selection = **Off (recommended)**; each option stages exactly 9 files with the expected shas (Off `312423a1` + `f23403e7`, Balanced `7e93fec7` + `785e9203`, Full `312423a1` + `785e9203`). A saved earlier choice for the same mod name would be preselected instead. [P] installed through Amethyst's Install Mod tab on 2026-12-01: choice saved, 9 files deployed as symlinks, nothing in the game folder. Level switches by Install Mod → **Replace** at 18:45 and 18:49 (Amethyst log: `Restored previous FOMOD selections`, `Replacing existing mod folder`) |
 | "Off" as a file patch (`f23403e7`), the default level | [P] in game 2026-12-01 18:16–18:23 with the full package (TTWVR.dll `312423a1`, `00_TTWVR_Linux.dll` preload/query/registration, layer, d3d11, `TTWVR/linux/*`): no blotches, no RT sun shadows, RELAX on both eyes, FSR 3.1.5, Frame Gen FILL 12.7–25.2 game + 61.7–67.9 generated frames/s, frame end ~4 ms, VRAM peak ~14.5 GB. Earlier runs the same day were slow only because SteamVR had been running for ~2.5 h (see §5.6) |
 | Proton Experimental 20261123b | [P] 3 short sessions with the package on a migrated prefix (§6.2); GE-Proton not tested |
+| TTWVR 1.2 with the package (level Off: `a965327c` + `3cb6bd37`) | [P] one in-game run on 2026-12-01, 23:11–23:19, on Proton Experimental (§0.4): plugin, OpenXR, FSR 3.1.5, Frame Gen fill, 9 shareable swapchains, VRAM peak ~12 GB, no errors. **Ray Tracing and the levels Balanced/Full not yet run on 1.2.** Every row above was measured with 1.1.9 |
 
 ## 1. Stack overview
 
@@ -135,17 +235,19 @@ FalloutNV.exe (32-bit, Proton WoW64)
 
 ## 2. What this Linux mod changes, file by file
 
-The package is built by `build_mod.py`. The zip has `NVSE/`, `fomod/` and `shadows/` at the top level and **puts nothing in
-the game folder**. The table lists files relative to `Data/`.
+The package is built by `build_mod.py` for TTWVR 1.2 (1.1.9: commit `512eb89`). It checks the original TTWVR.dll's sha and
+writes `out/TTWVR <version> Linux.zip`. The zip has `NVSE/`, `fomod/` and `shadows/` at the top level and **puts
+nothing in the game folder**. The table lists files relative to `Data/`. shas are given as 1.2 / 1.1.9; the offsets in
+the patch details are 1.1.9's, with the 1.2 ones in brackets (all of them: §0.4).
 
 | File | Change | sha before → after | Why |
 |---|---|---|---|
-| `NVSE/Plugins/TTWVR.dll` | ethanfel `experimental_author_dlss.build(native_fsr=False)`, 22 bytes in 3 sites [P] (details 1a–1c) | `1cffc5d2` → `312423a1` | the bundled renderer, the Vulkan lookup and the direct-output capability under Proton |
-| same, level "balanced" | RT composite HLSL text, same length [P] (detail 2) | `312423a1` → `7e93fec7` | fewer dark blotches on the non-RR RT path (§3.8.5) |
+| `NVSE/Plugins/TTWVR.dll` | ethanfel's three Linux edits (his `experimental_author_dlss.build(native_fsr=False)`), re-implemented in `build_mod.py` (`patch_ttwvr_dll`) with per-version offsets; 22 bytes in 3 sites [P] (details 1a–1c) | 1.2 `31625212` → `a965327c`; 1.1.9 `1cffc5d2` → `312423a1` (= ethanfel's own output) | the bundled renderer, the Vulkan lookup and the direct-output capability under Proton |
+| same, level "balanced" | RT composite HLSL text, same length [P] (detail 2) | `a965327c` → `98f804e3`; `312423a1` → `7e93fec7` | fewer dark blotches on the non-RR RT path (§3.8.5) |
 | same, optional `--diagnose` | verbose helper log, 1 byte (detail 3) | – | helper command line `"%s" %lu "%s" 0` (exe, parent pid, log dir, verbose flag) |
-| `NVSE/Plugins/TTWVR/ttwvr_dlss_host.exe` | never use FSR 4.x, 143 changed bytes [P] (detail 4) | `2be55d16` → `10248443` | FSR 4.1.1's first dispatch (~5 s) trips TTWVR's 3 s stall guard (§3.5) |
-| `NVSE/Plugins/TTWVR/ttwvr_rt_host.exe` (levels balanced, full) | force test bit 30 = RELAX [P] (detail 5) | `0628e8ab` → `785e9203` | without RR the light arrives at 1x while TTWVR.dll samples 2x (§3.8.1) |
-| same, level "off" (default) | force bits 30 + 27 [P] (detail 6) | `0628e8ab` → `f23403e7` | no SunFull/SunTaa = no RT sun shadows and no blotches; ships with the *original* composite text (§3.8.6) |
+| `NVSE/Plugins/TTWVR/ttwvr_dlss_host.exe` | never use FSR 4.x, 143 changed bytes [P] (detail 4) | `2904e1a6` → `59ba1629`; `2be55d16` → `10248443` | FSR 4.1.1's first dispatch (~5 s) trips TTWVR's 3 s stall guard (§3.5) |
+| `NVSE/Plugins/TTWVR/ttwvr_rt_host.exe` (levels balanced, full) | force test bit 30 = RELAX [P] (detail 5) | `e95d9257` → `9041c70c`; `0628e8ab` → `785e9203` | without RR the light arrives at 1x while TTWVR.dll samples 2x (§3.8.1) |
+| same, level "off" (default) | force bits 30 + 27 [P] (detail 6) | `e95d9257` → `3cb6bd37`; `0628e8ab` → `f23403e7` | no SunFull/SunTaa = no RT sun shadows and no blotches; ships with the *original* composite text (§3.8.6) |
 | `NVSE/Plugins/d3d11.dll` | DXVK `cf0a0d9` (v3.1.1-188) + `dxvk-ttwvr-opaque-fences.patch` + `dxvk-32bit-mapped-pool.patch` (detail 7) | build output `6d1fa393` (not byte-reproducible: the earlier test build `f7907082` differs in 26 bytes) | the 64-bit helper crashes on the 32-bit game's fence otherwise (§3.6); next to TTWVR.dll because of xNVSE's ALTERED search path |
 | `NVSE/Plugins/TTWVR/linux/dxgi.dll` | DXVK dxgi from the same build | `d4d35070` | a dxgi that matches our d3d11 (§3.7) |
 | `NVSE/Plugins/TTWVR/linux/d3dcompiler_47.dll` | Microsoft's 32-bit compiler (fetched via mozilla/fxc2, sha pinned) | `2ad0d498` | Wine's builtin (vkd3d-shader) crashed on save load in ethanfel's tests [L, not re-tested on Wine 11] |
@@ -155,20 +257,21 @@ the game folder**. The table lists files relative to `Data/`.
 
 **Patch details** [P]:
 1. ethanfel's three `TTWVR.dll` sites:
-   - (a) file `0x5c3dbc` (VA `0x105c49bc`) `0f 85 89 01 00 00` (jnz) → `90`×6. The "d3d9 is already DXVK" early-out
+   - (a) file `0x5c3dbc` (VA `0x105c49bc`) [1.2: `0x5ee85c`, VA `0x105ef45c`] `0f 85 89 01 00 00` (jnz) → `90`×6. The "d3d9 is already DXVK" early-out
      (`GetModuleHandleW(L"d3d9")` + `GetProcAddress(ordinal 28257 = 0x6e61)`) fires under Proton, because Proton's d3d9
      *is* DXVK. TTWVR would then skip its bundled `ttwvr_dxvk_d3d9.dll`.
-   - (b) file `0x5d85e5` (VA `0x105d91e5`) `ff d0` (call eax → vfunc +0x60 = `0x1086a2b0` `mov al,1; ret`) → `31 c0`.
+   - (b) file `0x5d85e5` (VA `0x105d91e5`) [1.2: `0x603b75`, VA `0x10604775`] `ff d0` (call eax → vfunc +0x60 = `0x1086a2b0` `mov al,1; ret`) → `31 c0`.
      The "direct headset output" capability is forced to 0. If the image import fails, the outputs become full size
      instead of 16x16 (with 16x16 the picture freezes).
-   - (c) file `0xd5c1e0` UTF-16 `vulkan-1.dll` → `winevulkan.dll`. The lookup at `0x10769570` accepts only
+   - (c) file `0xd5c1e0` [1.2: `0xdb5df0`, lookup `0x10606ab0`] UTF-16 `vulkan-1.dll` → `winevulkan.dll`. The lookup at `0x10769570` accepts only
      `vulkan-1.dll` (`GetModuleHandleW`). Under Proton the 32-bit DXVK has `winevulkan.dll` loaded. Without the patch:
      `[dlss] vulkan-1.dll is not loaded (is the game on DXVK?)`.
-2. Level "balanced": file `0xD7058E` (VA `0x10D7158E`) `float v = saturate(l.a);` → `float v=saturate(l.a*3);`
-   (24-byte span, 15 bytes differ).
-3. `--diagnose`: the changed byte is at file `0xd5d4ce` (the format string starts at `0xd5d4c0`), `… 0` → `… 1`. The last
+2. Level "balanced": file `0xD7058E` (VA `0x10D7158E`) [1.2: `0xdca1de`, VA `0x10dcb1de`] `float v = saturate(l.a);`
+   → `float v=saturate(l.a*3);` (24-byte span, 15 bytes differ).
+3. `--diagnose`: the changed byte is at file `0xd5d4ce` (the format string starts at `0xd5d4c0`) [1.2: `0xdb70de` /
+   `0xdb70d0`], `… 0` → `… 1`. The last
    argv selects verbose logging (dlss host flag `0x140061f50`; the rt host reads it too).
-4. dlss host: VA `0x14000e6b7`: `mov rax,[rdi+0x1630]; xor r8d,r8d; lea rdx,[rbp-0x58]; call rax` → `mov eax,4` + NOPs
+4. dlss host (details 4–6: same offsets and code in 1.2): VA `0x14000e6b7`: `mov rax,[rdi+0x1630]; xor r8d,r8d; lea rdx,[rbp-0x58]; call rax` → `mov eax,4` + NOPs
    (the default attempt reports "refused (4)"). VA `0x14000e8fd`: `mov [rbp+0xb0],rcx` → `jmp 0x1400426d0`. Code cave
    `0x1400426d0` (0x1e bytes in the `.text` padding): skips any version whose name starts with `'4'` (`jmp 0x14000e986`),
    otherwise repeats the original instruction and `jmp 0x14000e904`. `.text` VirtualSize (file `0x218`) `0x416ce`→`0x41700`.
@@ -177,27 +280,29 @@ the game folder**. The table lists files relative to `Data/`.
    FSR 4 costs 16–19 ms per frame. The helper's own version loop then takes 3.1.5.
 5. rt host, bit 30: file `0x13CDB` (VA `0x1400148DB`): `89 4C 24 6C 48 8B C8 44 0F B6 00 EB 08` →
    `0F BA E9 1E 89 4C 24 6C 48 8B C8 EB 04` (`bts ecx,30` after `mov ecx,[r8+0xAE0]`; 12 of 13 bytes differ). Verified
-   equivalent to `rt debug 1073741824` by a native run over 200k cases (ran in game 2026-12-01 for the Balanced/Full screenshots, no measurements, §0.4).
+   equivalent to `rt debug 1073741824` by a native run over 200k cases (ran in game 2026-12-01 for the Balanced/Full screenshots, no measurements, §0.5).
 6. rt host, bits 30 + 27: file `0x13CD4`, 20 bytes `418b88e00a0000894c246c488bc8440fb600eb08` →
-   `458b80e00a0000448944246c804c246f4890eb04` (`or byte [rsp+0x6F],0x48`; 14 bytes differ). [P] in game 2026-12-01 (§0.4).
+   `458b80e00a0000448944246c804c246f4890eb04` (`or byte [rsp+0x6F],0x48`; 14 bytes differ). [P] in game 2026-12-01 (§0.5).
 7. d3d11: `src/d3d11/d3d11_fence.cpp` exports shared fences as `VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT`;
    `dxvk_memory.cpp` mapped-pool divisor 16→8.
 8. Plugin: `NVSEPlugin_Preload` loads `TTWVR/linux/dxgi.dll`. `NVSEPlugin_Query` loads `d3d11.dll` and
    `TTWVR/linux/d3dcompiler_47.dll` by full path. `NVSEPlugin_Load` registers the OpenXR layer. Log
    `<logs>/TTWVR-linux.log`. The "00_" name sorts before every other plugin.
-9. FOMOD options: off = `312423a1` + `f23403e7` (**Recommended**: first entry of `LEVELS`, listed first, preselected);
-   balanced = `7e93fec7` + `785e9203`; full = `312423a1` + `785e9203`.
+9. FOMOD options (1.2 / 1.1.9): off = `a965327c` + `3cb6bd37` / `312423a1` + `f23403e7` (**Recommended**: first entry
+   of `LEVELS`, listed first, preselected); balanced = `98f804e3` + `9041c70c` / `7e93fec7` + `785e9203`; full =
+   `a965327c` + `9041c70c` / `312423a1` + `785e9203`. The module name is `TTWVR <version> Linux`.
 
 - **NVIDIA builds**: `build_mod.py` looks for vendor `0x10de` in `/sys/class/drm/card*/device/vendor` (override:
-  `--rt-relax on|off`). With NVIDIA it skips the FOMOD and the rt_host patch, and installs `TTWVR.dll` `312423a1`
-  directly. NVIDIA keeps Ray Reconstruction.
+  `--rt-relax on|off`). With NVIDIA it skips the FOMOD and the rt_host patch, and installs `TTWVR.dll` `a965327c`
+  (1.2) or `312423a1` (1.1.9) directly. NVIDIA keeps Ray Reconstruction.
 - **Pinning**: every input and every patched TTWVR binary (both TTWVR.dll variants, dlss_host, both rt_host variants) is
   sha-checked; `setup_linux` pins `d3dcompiler_47`. The DXVK build, the layer and the plugin come from pinned sources
-  but are not sha-checked, and `--diagnose` patches after the checks. A new TTWVR version needs new pins and an updated
-  ethanfel patcher.
+  but are not sha-checked, and `--diagnose` patches after the checks. A new TTWVR version needs a new `VERSIONS` entry:
+  the three original shas, the five TTWVR.dll file offsets (renderer, loader, capability, shadow, cmdline) and the five
+  expected result shas. The helpers' offsets are fixed in the code, and `put()` checks the old bytes at every site.
 - **No longer shipped**: the game-folder `d3d9.dll`, `dxgi.dll` and `d3dcompiler_47.dll` of older guide versions. Left-over
   copies are harmless (§3.7). We never ship a `TTWVR.ini` (§3.10).
-- **Not patched or rejected**: TTWVR.dll file `0xab2d4` (FullRate→OneFrame) has no effect, because OneFrame is the built-in
+- **Not patched or rejected**: TTWVR.dll 1.1.9 file `0xab2d4` (FullRate→OneFrame) has no effect, because OneFrame is the built-in
   default. Patching `IsHighIntegrityLevel` is rejected: a missing layer would then make `xrCreateInstance` fail.
   Native in-game FSR (ethanfel's 354/356-byte builds) is not used, because FG is gated on "native FSR not active" (`0x10060820`).
 
@@ -322,12 +427,15 @@ the game folder**. The table lists files relative to `Data/`.
   - No NULL entries, no cylinder, equirect or cube layers, no depth or colour-bias chains.
   - Gameplay frames are therefore `[projection, ≥2 quads]`: corrupted on stock Proton. Main-menu frames are quad-first
     and safe [L].
+  - 1.2 (`0x10862d40`) builds 12 quad structs instead of 11 [L]; the count above was not re-derived for 1.2 (§0.4).
 
 ### 3.4 Frame Gen preconditions
 
+Addresses are 1.1.9's; the 1.2 globals are listed in §0.4.
+
 - Settings struct `0x113840c0` [P]: `+0x98` stereo, `+0x99` altEye, `+0x9a` OneFrame, `+0x130` Frame Gen (2 = On).
-- **OneFrame is built in** [P]. The table entry at file `0xa6a24c` (VA `0x10a6b24c`) points to "Stereo"/"sStereoMode"/"OneFrame".
-  Only the 18 `[VR]` menu keys are read from TTWVR.ini (table `0x10a6c0b0..0x10a6c1d0`,
+- **OneFrame is built in** [P]. The table entry at file `0xa6a24c` (VA `0x10a6b24c`; 1.2: file `0xaa229c`) points to "Stereo"/"sStereoMode"/"OneFrame".
+  Only the 18 `[VR]` menu keys (20 in 1.2) are read from TTWVR.ini (table `0x10a6c0b0..0x10a6c1d0`,
   `GetPrivateProfileStringA('VR',…)` at `0x100ab1be`, getter `0x100b35f0`). Everything else comes from the built-in
   table `0x10a6b048..0x10a6c0b0`. The loader writes settings+0x9a at `0x100abf9f`; the FG gate on OneFrame is
   `0x10863140`. Log: `Settings: built in + the VR menu's choices in …\TTWVR.ini`. Adding `[Stereo] sStereoMode=OneFrame`
@@ -445,7 +553,7 @@ the game folder**. The table lists files relative to `Data/`.
     `dxgi.dll` in the game folder**.
   - Without the preload, Query still loaded d3d11 and the compiler, and logged where dxgi came from.
   - It worked with only Proton's default overrides (`d3d11,dxgi=n`).
-  - In game on 2026-12-01 (full package, level Off): preload, query and layer registration OK (§0.4).
+  - In game on 2026-12-01 (full package, level Off): preload, query and layer registration OK (§0.5).
 
 ### 3.8 Ray tracing (AMD, no Ray Reconstruction)
 
@@ -608,7 +716,7 @@ has the performance, Off or Balanced for playing; Full only for development or t
 the installer shows `shadows-off.jpg` and `images/shadows-{balanced,full}-installer.jpg` (1280x1448, two pictures
 stacked; `LEVELS` in `build_mod.py`).
 
-Off is the default because it is blotch-free; its file patch ran in game on 2026-12-01 with the full package (§0.4).
+Off is the default because it is blotch-free; its file patch ran in game on 2026-12-01 with the full package (§0.5).
 "Off" must not use the gain-3 text: with bit 27, `v = saturate(3·sunDim)` would brighten the sun term wherever sunDim
 < 1 [P logic; the formula is cited from DXIL read in an earlier pass]. With the file patch, an in-game `rt debug` cannot
 turn sun shadows back on. The off file patch sets bit 27 before the first setup, so no eye rebuild should happen [L: not
@@ -640,10 +748,13 @@ checked in the 2026-12-01 log]; the earlier runtime path did rebuild.
 ### 3.10 Settings and INI behaviour
 
 - TTWVR's VR menu rewrites `TTWVR.ini` on every toggle. Amethyst deploys the ini as a symlink (or hardlink), so the
-  game writes through into the winning mod's copy (here the original "TTWVR 1.1.9" mod). Never ship a `TTWVR.ini` in
+  game writes through into the winning mod's copy (here the original "TTWVR 1.2" or "TTWVR 1.1.9" mod). Never ship a `TTWVR.ini` in
   an overlay mod: it would mask the user's menu choices and reset them on every Replace. Edit the ini only with the game closed.
-- Only the 18 `[VR]` keys are read (§3.4). `[Stereo]` lines are ignored and survive rewrites.
+- Only the `[VR]` menu keys are read (§3.4): 18 in 1.1.9, 20 in 1.2. `[Stereo]` lines are ignored and survive rewrites.
 - 1.1.9 ini defaults: `Frame Gen=On`, `Fov Render=65%`. The VR menu's "Default Settings" zeroes most keys (Turn Speed 0, UI 0 %) [L, community report].
+- 1.2's shipped ini [P]: `Upscaler=DLSS` and `Upscaler Level=Performance` (AMD: choose FSR), plus the new keys
+  `Camera Tracking=Off` and `Drop Weapons=On` (§0.4). [L] Installed as a new mod, 1.2 starts with this shipped ini, so
+  earlier menu choices must be set again (or copied over with the game closed).
 
 ### 3.11 Multiplayer build id
 
@@ -651,7 +762,8 @@ checked in the 2026-12-01 log]; the earlier runtime path did rebuild.
   with BCrypt SHA-1. The build id is the first 4 bytes. Log: `[mp] … build XXXXXXXX … only players on this same build can join`.
 - Ids: original 1.1.9 = `E97EE8B9` (Windows). This package: Off (default) and Full use TTWVR.dll `312423a1` =
   `031E4E57`; Balanced `7e93fec7` = `85689AD1`; every `--diagnose` build differs again (the in-game test DLL
-  `57b78788` = `C4575C8F`).
+  `57b78788` = `C4575C8F`). 1.2: original `31625212` = `3E57903B` (computed); package Off/Full `a965327c` = `6DAA2967`
+  (seen in the log: `[mp] multiplayer ready (… build 6DAA2967)`); Balanced `98f804e3` = `6C43405F` (computed).
 - Consequence: Linux users cannot join Windows users today. Cross-play needs a byte-identical `TTWVR.dll`: R1 alone is
   enough for Off and Full (`ttwvr_rt_host.exe` is not part of the id); Balanced also needs R6 so the shader edit can go;
   `--diagnose` builds never match.
@@ -747,7 +859,7 @@ run FG in game; ethanfel's still reports split edges and high latency on WiVRn].
   the raw runtime images (SteamVR VkImages, format 91, MiscFlags 0) that needs a mutable-format VkImage, unverified.
 
 **R3. RT: RELAX automatically without RR; keep test bits across helper restarts** [P need].
-- Merge the 2026-11-28 AMD-RT host. The minimal change in the 1.1.9 host: in the setup, `relax = bit30 || (ngxReady == 0 &&
+- Merge the 2026-11-28 AMD-RT host. The minimal change in the 1.1.9 host (the 1.2 host has the same code here): in the setup, `relax = bit30 || (ngxReady == 0 &&
   !rayRegen)` with `ngxReady = [host+0x10D0]` (today `relax = arg8 && !arg5` at `0x1400120D4..EA`). The shader
   constants need no change: no TTWVR shader reads bit 30 (all 187 DXIL blobs checked), so the cbuffer copy at
   `0x1400155DC` can stay; a setup-only change (forcing only arg8 at file `0x114D4` = VA `0x1400120D4`) was shown equivalent.
@@ -774,7 +886,9 @@ run FG in game; ethanfel's still reports split edges and high latency on WiVRn].
 - the RT helper's own VRAM figure (`+0xAE4/0xAE8`): TTWVR's `ray tracing: … eyes lit … the helper holds %u MB` stats
   line (format string VA `0x10d604c0`, pushed at `0x105e30e2`) never appeared in our logs;
 - NRD/FFX failure reasons (the SIGMA-prefixed texts are misleading for RELAX);
-- the start and abort of `rt seq`.
+- the start and abort of `rt seq`;
+- a periodic Frame Gen statistics line again (game vs generated frames per second): 1.2 removed `[fg] Frame Gen FILL`
+  (§0.4), and with `bLogPerf` now 0 by default the `[perf]` lines seem to be gone as well.
 
 **R6. RT sun shadows.**
 - (a) Setting "RT sun shadows: Off / Soft / Full" [feasible, P].
@@ -829,7 +943,7 @@ including variants; profiles cs_5_0, ps_2_0/2_b/3_0/5_0, vs_3_0/5_0).
 **R10. Settings polish.**
 - Fix "Default Settings" zeroing most keys.
 - Note in the log or docs that OneFrame is built in and `[Stereo]` is ignored.
-- Fix the version banner (1.1.9 prints 1.1.8).
+- ~~Fix the version banner (1.1.9 prints 1.1.8).~~ Done in 1.2 (`TTWVR 1.2 loading`).
 - Consider keeping user settings under `My Games` rather than in the mod folder, which is friendlier to mod managers [G].
 - Check that the layer count stays ≤ `maxLayerCount` (§3.3).
 - Optionally start the RT helper only after world load, even with `Ray Tracing=On`.
@@ -845,12 +959,12 @@ reportedly draws quads above projections regardless of order [L]. Test before re
 
 | Log | Where | Lines |
 |---|---|---|
-| `TTWVR.log` (previous run: `TTWVR-prev.log`) | `<logs>` | `VR backend: OpenXR`; `OpenXR: runtime 'SteamVR/OpenXR' 2.19.6`; `Settings: built in + the VR menu's choices …`; `[dlss host] ready: AMD FSR 3.1.5 2944x2208 -> 4480x3360 …`; `[dlss host] the headset's pictures opened (generation N: 3 + 3)`; `[fg] Frame Gen FILL, the last 53.1 s: 1077 game frames + 3537 generated = 20.3 + 66.6 a second …`; `[dlss host] [perf] frame gen: … GPU 1.43 ms avg`; `[rt] the ray tracing helper is ready`; `[rt] the helper's test bits: …`; `RELAX (NRD 4.18.0) made for eye 0/1`; `[eyeres] resolution 150% …`; `[hang] the game's main loop has not turned for 8.3 s` (writes `TTWVR-hang-*.dmp`); `The game is exiting: asked to by the player` |
+| `TTWVR.log` (previous run: `TTWVR-prev.log`) | `<logs>` | `TTWVR 1.2 loading (xNVSE …), build XXXXXXXX` (1.1.9 printed `TTWVR 1.1.8 loading`); `VR backend: OpenXR`; `OpenXR: runtime 'SteamVR/OpenXR' 2.19.6`; `Settings: built in + the VR menu's choices …`; `[dlss host] ready: AMD FSR 3.1.5 2944x2208 -> 4480x3360 …` (not in the 1.2 test log, which shows `[dlss host] FSR: version '3.1.5' for eye N: made (0)` and `[eyeres] resolution 150%: … by FSR (Quality mode)`); `[dlss host] the headset's pictures opened (generation N: 3 + 3)`; FG start: `[fg] the headset's Direct3D 11 device is used from two threads now (Frame Gen fill) …`; **1.1.9 only** (removed in 1.2, §0.4): `[fg] Frame Gen FILL, the last 53.1 s: 1077 game frames + 3537 generated = 20.3 + 66.6 a second …`; `[dlss host] [perf] frame gen: … GPU 1.43 ms avg` (1.2: probably off with `bLogPerf` 0); `[rt] the ray tracing helper is ready`; `[rt] the helper's test bits: …`; `RELAX (NRD 4.18.0) made for eye 0/1`; `[eyeres] resolution 150% …`; `[hang] the game's main loop has not turned for 8.3 s` (writes `TTWVR-hang-*.dmp`); `The game is exiting: asked to by the player` |
 | failure signatures | `TTWVR.log` | `vulkan-1.dll is not loaded` (unpatched DLL or mod not above TTWVR); `the helper has finished nothing for 3 s` (FSR 4 first dispatch); `the helper exited while starting` (fence / d3d11 problem [L]); `OpenXR: xrEndFrame failed: …` (layer-array bug); `[fg] a generated picture's views could not be made` (wrong twin format); `the composite shader did not compile`; `the scene's ray structure room is full` |
-| `TTWVR-xrlayer.log` | `<logs>` | `xrNegotiateLoaderApiLayerInterface(layer …)`; `xrCreateSwapchain -> 0, swapchain … 4480x3360 fmt 91 usage 0x21 … wrap=1`; `N shareable images in place of the runtime's`; `stats: … releases=X copies=X` (every 10 s); `NOT substituted (runtime images stay)`; `listed twice` |
+| `TTWVR-xrlayer.log` | `<logs>` | `xrNegotiateLoaderApiLayerInterface(layer …)`; `xrCreateSwapchain -> 0, swapchain … 4480x3360 fmt 91 usage 0x21 … wrap=1`; `N shareable images in place of the runtime's`; `stats: swapchain … 4480x3360 … releases=X copies=X` (every 10 s, cumulative per swapchain; the difference of two lines on an eye swapchain ÷ the interval = game + generated frames per second for that eye; the FG measure on 1.2); `NOT substituted (runtime images stay)`; `listed twice` |
 | `TTWVR-linux.log` | `<logs>` | `preload: loaded …\TTWVR\linux\dxgi.dll`; `query: loaded …\d3d11.dll` and `…\d3dcompiler_47.dll`; `… was already loaded from … - NOT the mod's copy`; `layer manifest: …`; `layer: registered (value 0)` / `layer: already registered` / `layer: other entry …: removed` |
 | xNVSE | `<game>/nvse.log`, `nvse_steam_loader.log` | `checking plugin …`, `… loaded correctly`; `Preloading …` |
-| SteamVR | `~/.local/share/Steam/logs/` | `xrclient_FalloutNV.txt` (`CreateSwapchain format: 50`); `vrserver.txt`; `vrcompositor*.txt` (`openxr_quadlayer_N`); `vrlink_aftm_YYYY-MM-DD-HH-MM-SS.csv` = one row per presented frame (Present ID, App Submit, compositor/encode/send times, Problem Flags) – count rows per second for the headset frame rate |
+| SteamVR | `~/.local/share/Steam/logs/` | `xrclient_FalloutNV.txt` (`CreateSwapchain format: 50`); `vrserver.txt`; `vrcompositor*.txt` (`openxr_quadlayer_N`); `vrlink_aftm_YYYY-MM-DD-HH-MM-SS.csv` = one row per presented frame (Present ID, App Submit, compositor/encode/send times, Problem Flags) – count rows per second for the headset frame rate (on 1.2 the main frame-rate source, since the FILL line is gone) |
 
 Quick checks while the game runs:
 - `grep -iE 'dxgi|d3d11|d3dcompiler_47' /proc/$(pgrep -f FalloutNV.exe | head -1)/maps` shows which DLL copies are loaded.
@@ -866,7 +980,8 @@ Re-send after every helper start. Examples: `rt debug 1073741824` (RELAX), `rt d
 
 - **fgwatch.exe**: reads the FG globals of §3.4 from the running `FalloutNV.exe` with ReadProcessMemory (no injection).
   It finds the TTWVR.dll base, checks the TimeDateStamp `6b0b6d02`, polls every 250 ms and logs changes. Start it with
-  `proton runinprefix`, which joins the running game's wineserver (no prefix setup), using the same Proton.
+  `proton runinprefix`, which joins the running game's wineserver (no prefix setup), using the same Proton. Its
+  addresses are hard-coded for 1.1.9; it is not ported to 1.2 yet (1.2 addresses in §0.4, partly [L]).
 - **vram_watch.sh**: logs VRAM/GTT once per second. **rt_relax_sender.py**: tails TTWVR.log and writes `rt debug <bits>`
   after each "helper is ready". The package no longer needs it.
 - **Layer e2e test**: a harness that imitates TTWVR's loader, the real Khronos 1.1.49 loader linked statically, and a mock
@@ -930,7 +1045,8 @@ The developer can exercise most R fixes on Windows before Linux testers try them
 - **R1**: Windows behaviour and the build id must stay unchanged (a user-installed DXVK d3d9 must still skip the bundled
   renderer). Linux acceptance: the lines listed under R1.
 - **R2**: a debug switch (e.g. `[Debug] ForceSharedCopies=1`) that treats `GetSharedHandle` as NULL, so the twin
-  (TYPELESS 90) + CopyResource-before-release path runs on Windows. Expect the new log line and `[fg] Frame Gen FILL`.
+  (TYPELESS 90) + CopyResource-before-release path runs on Windows. Expect the new log line and Frame Gen running (1.1.9:
+  `[fg] Frame Gen FILL`; 1.2: the fill-start line `… used from two threads now (Frame Gen fill)`).
 - **R3/R6**: a switch that skips NGX init (`[host+0x10D0]` = 0) on an NVIDIA card, to run the no-RR/RELAX path; then
   `rt seq` and look at `L.a` in open sun.
 - **R4**: a switch that delays the first FSR dispatch by 5 s; the new grace period must keep FSR and FG on.
@@ -957,11 +1073,12 @@ The developer can exercise most R fixes on Windows before Linux testers try them
 sessions on the existing prefix (first migrated from the custom build; Proton logged no error): VR backend OpenXR, FSR 3.1.5,
 RELAX on both eyes, the layer's shareable images for every swapchain, Frame Gen 53–66 generated + 23–35 game frames/s, frame end
 2.6–3.0 ms, VRAM peak ~15 GB. The README now recommends it (custom build as fallback). Not compared side by side for image
-quality (the user once felt it slightly grainier; no evidence in the logs).
+quality (the user once felt it slightly grainier; no evidence in the logs). Those sessions ran TTWVR 1.1.9; the first 1.2
+run (§0.4) also used Proton Experimental.
 
 Fixes the OpenXR bug [P for Experimental's binary and in game, see below; L for GE]. What was re-checked (and should be for GE):
 - **Frame Gen through the twins.** The i386 PE `wineopenxr.dll` differs per build (CachyOS `feb6e552…`, Experimental
-  20261123b `3b6fda68…`, 11.0-3 `a5d85e3f…`, Proton-TF2VR `15fc40aa…`), so re-check `3 shareable images`, the export counts ≥3 and `[fg] Frame Gen FILL`.
+  20261123b `3b6fda68…`, 11.0-3 `a5d85e3f…`, Proton-TF2VR `15fc40aa…`), so re-check `3 shareable images`, the export counts ≥3 and Frame Gen (1.1.9: `[fg] Frame Gen FILL`; 1.2: the fill-start line and the layer's release rate, §5.1).
 - **Cross-process D3DKMT textures and fences.** Valve's and CachyOS's win32u differ.
 - **The 64-bit helpers on another DXVK/vkd3d-proton.** CachyOS has v3.1.1-97 / 5656; Experimental 20261123b has
   v3.1.1-240 / 5776. Re-check FSR 3.1.5 within the 3 s guard and RT RELAX.
@@ -999,11 +1116,24 @@ Fixes the OpenXR bug [P for Experimental's binary and in game, see below; L for 
 
 ## 7. Open questions / not yet verified
 
-- Done on 2026-12-01 (§0.4): FOMOD install in Amethyst and level switches via Replace, `00_TTWVR_Linux.dll`
+- Done on 2026-12-01 (§0.5): FOMOD install in Amethyst and level switches via Replace, `00_TTWVR_Linux.dll`
   preload/query and layer registration, the package's layer DLL, `f23403e7` (Off, VRAM peak ~14.5 GB) and DXVK
   `6d1fa393`, all in one in-game run. Balanced/Full (`785e9203`) ran only for the screenshots.
 - Still open: a measured run of Balanced/Full as file patches; "Balanced" at night, dusk or overcast (sunDim < 1); a
   `/proc/<pid>/maps` check of the loaded DLL copies; a build from a fresh `git clone`.
+- **TTWVR 1.2** (§0.4). Done: one run with level Off, RT off (plugin, OpenXR, FSR 3.1.5, Frame Gen fill, layer), and a
+  second short run with RT on for about 100 s (RELAX made for both eyes, no visual report). Open:
+  - Ray Tracing on 1.2: light size and position, VRAM (RELAX itself started on both eyes in the second run). The levels
+    Balanced and Full (and the 1.2 builds `98f804e3`, `9041c70c`) have never run.
+  - The new `AirBtw` god-ray de-ghosting with the level **Off** (bit 27 changes the `second` slot it reads): look into
+    the sun past objects and compare Off, Balanced and Full. Which game condition picks the 4 enabled shader variants is
+    unknown.
+  - The 1.2 "black borders on certain hardware" RT fix: where it is and whether it touches the light size or crop.
+  - Which log lines `bLogPerf` = 0 hides; a Frame Gen rate from `vrlink_aftm_*.csv` on 1.2 to compare with 1.1.9's
+    61–68 generated frames/s.
+  - The extra 12th quad against SteamVR's `maxLayerCount`; fgwatch ported to the 1.2 addresses (the [L] ones need a
+    live check). Multiplayer on 1.2 is untested; cross-play with Windows 1.2 is impossible while the DLL differs
+    (`6DAA2967` vs `3E57903B`, §3.11).
 - Proton Experimental / GE-Proton with TTWVR (§6.2). The installed Experimental 20261123b is fixed in the binary
   (§3.3); re-check each later Experimental or GE build with the byte signature or the converter detector (§5.3).
 - Do NVIDIA/RR users see the blotches (same SunFull/SunTaa)? What causes SunFull's open-sun bias? A `rt seq` L.a
@@ -1029,15 +1159,15 @@ GitHub: Mutex01/TTWVR-Steam-VR-and-Frame-Linux.
 
 | Path | What |
 |---|---|
-| `build_mod.py` | The single builder. Checks the user's original TTWVR 1.1.9 files by sha, fetches ethanfel/ttwvr-linux @ `07e9ec2` into `reference/` (unmodified; its patcher and `setup_linux.prepare` build DXVK and fetch `d3dcompiler_47`), applies the patches of §2, compiles the layer and the plugin with `i686-w64-mingw32-g++` (needs OpenXR headers), writes the FOMOD and zips everything. Options: `[mod folder] [--rt-relax auto\|on\|off] [--diagnose]` |
+| `build_mod.py` | The single builder, for TTWVR **1.2** (1.1.9: commit `512eb89`). Finds the user's original files (default: Amethyst mods `TTWVR 1.2`, `TTWVR`) and checks all three originals against `VERSIONS`. Applies the patches of §2 itself: ethanfel's three TTWVR.dll edits are re-implemented in `patch_ttwvr_dll` with per-version offsets (the 1.1.9 result was byte-identical to his `312423a1`), plus `patch_rt_shadow`, `patch_dlss_host`, `patch_rt_host`; every result is sha-checked. Fetches ethanfel/ttwvr-linux @ `07e9ec2` into `reference/` (unmodified) only for `setup_linux.prepare` (builds DXVK, fetches `d3dcompiler_47`). Compiles the layer and the plugin with `i686-w64-mingw32-g++` (needs OpenXR headers), writes the FOMOD and zips everything. Options: `[mod folder] [--rt-relax auto\|on\|off] [--diagnose]` |
 | `xrlayer/ttwvr_xr_layer.cpp` | the OpenXR API layer (§3.1) |
 | `xrlayer/XR_APILAYER_TTWVR_shared_swapchain.json` | its manifest (`library_path ".\\ttwvr_xr_layer.dll"`, `disable_environment DISABLE_TTWVR_SHARED_SWAPCHAIN`) |
 | `xrlayer/ttwvr_linux_plugin.cpp` | the xNVSE plugin `00_TTWVR_Linux.dll` (§3.7, §3.2) |
 | `xrlayer/register_layer.py` | fallback/remover: edits `system.reg` directly (backup; refuses while a wineserver runs); `remove` deletes every path spelling |
-| `README.md` | the user guide (draft: FOMOD install, nothing in the game folder) |
+| `README.md` | the user guide (draft: FOMOD install, nothing in the game folder; written for 1.2, notes for 1.1.9) |
 | `images/` | in-game screenshots of the three sun-shadow levels: `shadows-off.jpg` and `shadows-{balanced,full}-installer.jpg` are copied into the FOMOD; `shadows-{off,balanced,full}.jpg` and the two `*-blotches.jpg` are shown in the README, with `amethyst-installer.png` and `amethyst-mod-order.png` (Amethyst screenshots) |
 | `tools/performance.sh` | CPU boost/governor switch (not pinning) |
-| `out/` (not committed) | `out/TTWVR 1.1.9 Linux.zip` and the same content as a folder, plus `out/dependencies/` (DXVK build, compiler). Patched binaries are never committed (`.gitignore`: `*.dll`, `*.exe`, `out/`, `reference/`) |
+| `out/` (not committed) | `out/TTWVR <version> Linux.zip` (e.g. `TTWVR 1.2 Linux.zip`) and the same content as a folder, plus `out/dependencies/` (DXVK build, compiler). Patched binaries are never committed (`.gitignore`: `*.dll`, `*.exe`, `out/`, `reference/`) |
 | `LLM_readme.md` | this file |
 
 Rules for contributors' assistants: keep every patch length-preserving and sha-pinned; never ship `TTWVR.ini`, game
