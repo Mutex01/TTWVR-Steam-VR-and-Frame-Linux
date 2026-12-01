@@ -43,7 +43,7 @@ repo: §2, §3.12, §5.3–5.6, §8.
 
 **What a Linux (AMD) user needs today.** `build_mod.py` builds all of it from the user's own TTWVR 1.1.9 files.
 1. A Proton with 32-bit OpenXR **and** the wineopenxr layer-array fix (§3.3, §6). Today that is the CachyOS
-   "wineopenxr-fix" build. Proton Experimental ≥ 20261123b has the fix but is untested with TTWVR. Always run with `PROTON_USE_WOW64=1`.
+   "wineopenxr-fix" build. Proton Experimental ≥ 20261123b has the fix and ran the package in three short sessions on 2026-12-01 (§6.2); the README now recommends it. Always run with `PROTON_USE_WOW64=1`.
 2. `TTWVR.dll` with ethanfel's 22-byte patch (3 sites) and, only for the level "Balanced", our RT shader-text edit
    (24-byte span at file `0xD7058E`, 15 bytes differ).
 3. `ttwvr_dlss_host.exe`: 143 bytes that skip FSR 4.x. Its first dispatch takes about 5 s and trips TTWVR's 3 s stall guard.
@@ -71,7 +71,7 @@ today's behaviour (R4's longer first-frame grace also applies on Windows, harmle
 | dark RT blotches on sunlit ground | SunFull over-occlusion (cause open) | levels Off (bit 27) / Balanced (gain 3) | R6 |
 | helper crash on the fence import | Wine WoW64 32→64-bit shared-fence import | patched DXVK d3d11 + matching dxgi | R8 |
 | compiler crash on save load (ethanfel's tests; not re-tested on Wine 11) | Wine's builtin `d3dcompiler_47` (vkd3d-shader) | Microsoft's 32-bit compiler, loaded early | R7 |
-| frames rejected with `XR_ERROR_POSE_INVALID` (SteamVR); black world after a save load (WiVRn) | wineopenxr layer-array bug (§3.3) | CachyOS wineopenxr-fix build (Experimental ≥ 20261123b untested) | Proton (R11 optional) |
+| frames rejected with `XR_ERROR_POSE_INVALID` (SteamVR); black world after a save load (WiVRn) | wineopenxr layer-array bug (§3.3) | Proton Experimental ≥ 20261123b (tested, §6.2) or the CachyOS wineopenxr-fix build | Proton (R11 optional) |
 | no 32-bit OpenXR, OpenVR fallback with twisted arms | Proton without WoW64 | `PROTON_USE_WOW64=1` | R5 hint line |
 
 After R1–R4, `TTWVR.dll` and `ttwvr_dlss_host.exe` need no patches on Linux. `ttwvr_rt_host.exe` still needs the bit-27
@@ -89,7 +89,7 @@ and a fixed Proton. Cross-play with Windows needs a byte-identical `TTWVR.dll` (
 | `00_TTWVR_Linux.dll` early loading | [P] scratch Wine prefix with Proton 11's wine (§3.7) and [P] in game 2026-12-01: preload, query and layer registration OK (`TTWVR-linux.log`) |
 | FOMOD package (3 levels) | [P] simulated with Amethyst 2.6.4's own parser/installer on the current zip: default selection = **Off (recommended)**; each option stages exactly 9 files with the expected shas (Off `312423a1` + `f23403e7`, Balanced `7e93fec7` + `785e9203`, Full `312423a1` + `785e9203`). A saved earlier choice for the same mod name would be preselected instead. [P] installed through Amethyst's Install Mod tab on 2026-12-01: choice saved, 9 files deployed as symlinks, nothing in the game folder. Level switches by Install Mod → **Replace** at 18:45 and 18:49 (Amethyst log: `Restored previous FOMOD selections`, `Replacing existing mod folder`) |
 | "Off" as a file patch (`f23403e7`), the default level | [P] in game 2026-12-01 18:16–18:23 with the full package (TTWVR.dll `312423a1`, `00_TTWVR_Linux.dll` preload/query/registration, layer, d3d11, `TTWVR/linux/*`): no blotches, no RT sun shadows, RELAX on both eyes, FSR 3.1.5, Frame Gen FILL 12.7–25.2 game + 61.7–67.9 generated frames/s, frame end ~4 ms, VRAM peak ~14.5 GB. Earlier runs the same day were slow only because SteamVR had been running for ~2.5 h (see §5.6) |
-| Proton Experimental / GE-Proton | not tested with TTWVR |
+| Proton Experimental 20261123b | [P] 3 short sessions with the package on a migrated prefix (§6.2); GE-Proton not tested |
 
 ## 1. Stack overview
 

@@ -136,7 +136,7 @@ with Frame Gen on, `[fg] Frame Gen FILL` lines whose `generated` number is not 0
 
 In TTWVR's VR menu: **Upscaler** FSR, **Upscaler Level** Quality, **Sharpness** to taste (40–60 %),
 **Frame Gen** On – always worth it, it runs well. **Ray Tracing** only if your PC has the
-performance: it costs a good part of the real frames (here about 34 → 20–27 a second) and about 3 GB
+performance: it costs a good part of the real frames (here roughly 30–35 → 15–25 a second) and about 3 GB
 more video memory; with Frame Gen it still fits in 16 GB. For playing, choose sun shadows **Off** or
 **Balanced** (6.2); **Full** only for testing.
 
